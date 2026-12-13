@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Check, CheckCircle2, Copy, Minus, Plus, Trash2 } from 'lucide-react'
-import { limit } from './useCart'
+import { limit } from './cart'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { price, useApi } from './api'
 import { ApiError, post, type Session } from './session'

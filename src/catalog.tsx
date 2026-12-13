@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ShoppingCart } from 'lucide-react'
 import { price, type Product } from './api'
-import { limit, type CartState } from './useCart'
+import { limit } from './cart'
+import type { CartState } from './useCart'
 
 export function Status({ error, retry }: { error?: number; retry?: () => void }) {
   if (error === 404) return <div className="notice">Page not found. <Link to="/store">Browse games</Link></div>

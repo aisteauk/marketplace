@@ -33,7 +33,10 @@ func fail(w http.ResponseWriter, status int, message string) {
 
 func origin() string {
 	if value := os.Getenv("APP_ORIGIN"); value != "" {
-		return value
+		return strings.TrimRight(value, "/")
+	}
+	if value := os.Getenv("RENDER_EXTERNAL_URL"); value != "" {
+		return strings.TrimRight(value, "/")
 	}
 	return "http://localhost:5173"
 }

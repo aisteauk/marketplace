@@ -162,3 +162,12 @@ button:disabled { opacity:.65; cursor:wait; }
   .line-actions strong { font-size:1rem; }
   .remove { padding:.5rem .3rem; }
 }
+
+.catalog-filters summary { display:none; cursor:pointer; font-weight:650; }
+@media(max-width:700px) {
+  .catalog-filters summary { display:list-item; color:var(--mint); }
+  .catalog-filters { margin:1rem 0; }
+}
+@media(min-width:701px) {
+  .catalog-filters::details-content { content-visibility:visible; }
+}

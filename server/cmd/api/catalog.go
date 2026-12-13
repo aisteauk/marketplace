@@ -4,6 +4,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
+	"slices"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -114,14 +118,21 @@ func registerCatalog(mux *http.ServeMux, db *pgxpool.Pool) {
 	}))
 	mux.HandleFunc("GET /api/products", catalogHandler(func(ctx context.Context, r *http.Request) (any, error) {
 		q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+		var items []product
+		var err error
 		if q == "" {
-			return products(ctx, db, "ORDER BY title,slug")
-		}
-		return products(ctx, db, `WHERE strpos(lower(title),$1)>0 OR
+			items, err = products(ctx, db, "ORDER BY title,slug")
+		} else {
+			items, err = products(ctx, db, `WHERE strpos(lower(title),$1)>0 OR
  (length($1)>=3 AND word_similarity($1,lower(title))>=0.35)
  ORDER BY CASE WHEN lower(title)=$1 THEN 0 WHEN strpos(lower(title),$1)=1 THEN 1
  WHEN strpos(lower(title),$1)>0 THEN 2 ELSE 3 END,
  word_similarity($1,lower(title)) DESC,title,slug`, q)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return filterCatalog(items, r.URL.Query())
 	}))
 }
 
@@ -135,6 +146,8 @@ func catalogHandler(load func(context.Context, *http.Request) (any, error)) http
 		}
 		result, err := load(ctx, r)
 		switch {
+		case errors.Is(err, errFilters):
+			fail(w, 400, err.Error())
 		case errors.Is(err, pgx.ErrNoRows):
 			respond(w, 404, map[string]string{"error": "Game not found"})
 		case err != nil:
@@ -143,4 +156,61 @@ func catalogHandler(load func(context.Context, *http.Request) (any, error)) http
 			respond(w, 200, result)
 		}
 	}
+}
+
+var errFilters = errors.New("Invalid filter, page or sort order.")
+
+// Keep the lightweight array response for the existing header suggestions.
+// The store requests a page with counts and filter options for the current search.
+func filterCatalog(items []product, query url.Values) (any, error) {
+	integer := func(name string, fallback int) int {
+		value := query.Get(name)
+		if value == "" {
+			return fallback
+		}
+		n, err := strconv.ParseInt(value, 10, 32)
+		if err != nil {
+			return -1
+		}
+		return int(n)
+	}
+	low, high := integer("minCents", 0), integer("maxCents", 2147483647)
+	page, size := integer("page", 1), integer("pageSize", 6)
+	if low < 0 || high < low || page < 1 || size < 1 || size > 48 {
+		return nil, errFilters
+	}
+	platforms, regions := []string{}, []string{}
+	matches := make([]product, 0, len(items))
+	platform, region := query.Get("platform"), query.Get("region")
+	for _, item := range items {
+		if !slices.Contains(platforms, item.Platform) {
+			platforms = append(platforms, item.Platform)
+		}
+		if !slices.Contains(regions, item.Region) {
+			regions = append(regions, item.Region)
+		}
+		if (platform == "" || item.Platform == platform) && (region == "" || item.Region == region) && item.PriceCents >= low && item.PriceCents <= high {
+			matches = append(matches, item)
+		}
+	}
+	switch order := query.Get("sort"); order {
+	case "asc", "desc":
+		sort.SliceStable(matches, func(i, j int) bool {
+			if order == "desc" {
+				return matches[i].PriceCents > matches[j].PriceCents
+			}
+			return matches[i].PriceCents < matches[j].PriceCents
+		})
+	case "":
+	default:
+		return nil, errFilters
+	}
+	if !query.Has("page") && !query.Has("pageSize") {
+		return matches, nil
+	}
+	count := len(matches)
+	pages := (count + size - 1) / size
+	page = min(page, max(1, pages))
+	start := (page - 1) * size
+	return map[string]any{"items": matches[start:min(start+size, count)], "count": count, "pages": pages, "page": page, "platforms": platforms, "regions": regions}, nil
 }

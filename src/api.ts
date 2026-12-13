@@ -41,6 +41,7 @@ export function useApi<T>(url: string, delay = 0) {
     const timer = setTimeout(async () => {
       try {
         const response = await fetch(url, { signal: controller.signal })
+        if (controller.signal.aborted) return
         if (!response.ok) {
           setResult({ url, error: response.status })
           return
@@ -58,6 +59,7 @@ export function useApi<T>(url: string, delay = 0) {
   }, [url, delay, attempt])
 
   return {
+    previous: result.data,
     ...(result.url === url ? result : { url }),
     retry() {
       setResult({ url })

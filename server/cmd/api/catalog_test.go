@@ -77,11 +77,11 @@ func TestStorefront(t *testing.T) {
 	}
 	exec("UPDATE promotions SET starts_at=now()-interval '1 day',ends_at=now()+interval '1 day'")
 	var page struct {
-		Banner          *struct{ Product product }
-		Featured, Deals []product
+		Banner                *struct{ Product product }
+		Featured, Deals, Best []product
 	}
 	get("/api/home", 200, &page)
-	if page.Banner == nil || page.Banner.Product.Slug != "night-circuit" || len(page.Featured) != 4 || len(page.Deals) != 4 {
+	if page.Banner == nil || page.Banner.Product.Slug != "night-circuit" || len(page.Featured) != 4 || len(page.Deals) != 4 || len(page.Best) != 4 {
 		t.Fatal("unexpected homepage")
 	}
 	exec("UPDATE promotions SET ends_at=now()")
@@ -91,6 +91,21 @@ func TestStorefront(t *testing.T) {
 	}
 
 	var results []product
+	get("/api/products", 200, &results)
+	if len(results) != 12 {
+		t.Fatalf("expected 12 listings, received %d", len(results))
+	}
+	var filtered struct {
+		Items []product
+		Count int
+	}
+	get("/api/products?platform=Steam&region=Global&minCents=899&maxCents=899&page=1&sort=asc", 200, &filtered)
+	if filtered.Count != 2 || len(filtered.Items) != 2 || filtered.Items[1].Slug != "sunken-echoes" || filtered.Items[0].Slug != "ember-valley-steam" || len(filtered.Items[0].Offers) != 2 {
+		t.Fatal("price boundary, inactive offer or variant mismatch")
+	}
+	get("/api/products?sort=other", 400, nil)
+	get("/api/products?minCents=300&maxCents=200", 400, nil)
+	get("/api/products?pageSize=500", 400, nil)
 	for _, query := range []string{"orbit+breaker", "orb", "orbt"} {
 		get("/api/products?q="+query, 200, &results)
 		if len(results) == 0 || results[0].Slug != "orbit-breaker" {

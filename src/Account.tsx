@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { post, type Session, type User } from './session'
+import { ApiError, post, type Session, type User } from './session'
 
 export function Account({ session, register, clear }: { clear: () => void; session: Session; register: boolean }) {
   const [params] = useSearchParams()
@@ -27,6 +27,12 @@ export function Account({ session, register, clear }: { clear: () => void; sessi
       }
       refresh()
     } catch (err) {
+      if (user && err instanceof ApiError && err.status === 401) {
+        clear()
+        refresh()
+        setMessage('Your session expired. Sign in again.')
+        return
+      }
       setMessage(err instanceof Error ? err.message : 'Please try again.')
     } finally {
       setBusy(false)

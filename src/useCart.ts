@@ -1,27 +1,10 @@
 import { useEffect, useState } from 'react'
+import { limit, parseCart, withQuantity, type Entry } from './cart'
 
-type Entry = { id: number; quantity: number }
-type Basket = { entries: Entry[]; requestId: string }
 const storageKey = 'voltkey.cart'
-export const limit = 5
 
-function restore(): Basket {
-  const empty = { entries: [], requestId: crypto.randomUUID() }
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-    // Old carts contained a plain list of offer IDs.
-    const entries = Array.isArray(saved) ? saved.map(id => ({ id, quantity: 1 })) : saved?.entries
-    if (!Array.isArray(entries)) return empty
-    const unique = new Map<number, Entry>()
-    for (const entry of entries) {
-      if (Number.isSafeInteger(entry?.id) && entry.id > 0 && Number.isInteger(entry.quantity)
-        && entry.quantity >= 1 && entry.quantity <= limit) unique.set(entry.id, entry)
-    }
-    return {
-      entries: [...unique.values()].slice(0, 20),
-      requestId: typeof saved.requestId === 'string' ? saved.requestId : empty.requestId,
-    }
-  } catch { return empty }
+function restore() {
+  try { return parseCart(localStorage.getItem(storageKey)) } catch { return parseCart(null) }
 }
 
 export function useCart() {
@@ -48,9 +31,8 @@ export function useCart() {
   }
 
   function setQuantity(id: number, value: number) {
-    if (!Number.isInteger(value) || value < 1 || value > limit) return
-    if (quantity(id)) update(entries.map(item => item.id === id ? { id, quantity: value } : item))
-    else if (entries.length < 20) update([...entries, { id, quantity: value }])
+    const next = withQuantity(entries, id, value)
+    if (next !== entries) update(next)
   }
 
   return {

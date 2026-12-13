@@ -16,7 +16,7 @@ function Suggestions({ query }: { query: string }) {
   return <div className="suggestions">
     {!data ? <Status error={error} retry={retry} /> : !data.length ? <p>No games found</p> :
       data.slice(0, 4).map(game => <Link key={game.slug} to={'/games/' + game.slug}>
-        <img src={game.artwork} alt="" />{game.title}<strong>{price(game.priceCents)}</strong>
+        <img src={game.artwork} alt="" /><span>{game.title}<br/>{game.platform} · {game.region}</span><strong>{price(game.priceCents)}</strong>
       </Link>)}
   </div>
 }
