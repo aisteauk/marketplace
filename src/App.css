@@ -91,3 +91,12 @@ button:disabled { opacity:.65; cursor:wait; }
   .bar .brand svg { width:21px; }
   .bar { font-size:.9rem; }
 }
+.cart-link { display:flex; align-items:center; gap:.3rem; }
+.purchases { width:min(760px,100%); margin:auto; }
+.purchases h2 { margin:1.75rem 0 1rem; }
+.purchase-line { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.75rem; background:var(--panel); padding:1.2rem; border-radius:12px; margin:1rem 0; border:1px solid var(--line); }
+.purchase-line strong { color:var(--mint); font-size:1.25rem; }
+.purchase-line p { font-size:.9rem; }
+.purchase-line code { display:block; margin-top:.75rem; padding:.75rem; background:#0b0e18; border-radius:8px; overflow-wrap:anywhere; color:var(--mint); user-select:all; }
+@media(max-width:800px) { .bar { flex-wrap:wrap; gap:.7rem; justify-content:space-between; } .bar form { order:4; flex-basis:100%; } }
+@media(max-width:440px) { .bar nav a:first-child { display:none; } .bar nav { margin-left:auto; } .bar { gap:.6rem; } }

@@ -6,6 +6,9 @@ import { Grid, Status } from './catalog'
 import { Store } from './Store'
 import { Account } from './Account'
 import { useSession, type Session } from './session'
+import { useCart, type CartState } from './useCart'
+import { Cart, Orders } from './Purchases'
+import { ShoppingCart } from 'lucide-react'
 import './App.css'
 
 function Suggestions({ query }: { query: string }) {
@@ -18,7 +21,7 @@ function Suggestions({ query }: { query: string }) {
   </div>
 }
 
-function Header({ session }: { session: Session }) {
+function Header({ session, count }: { session: Session; count: number }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [term, setTerm] = useState(params.get('q') ?? '')
@@ -39,6 +42,7 @@ function Header({ session }: { session: Session }) {
       {open && query && <Suggestions query={query} />}
     </form>
     <span className="currency"><Globe size={17}/> EUR</span>
+    <Link to="/cart" className="cart-link" aria-label={'Cart, ' + count + ' items'}><ShoppingCart size={19} />{count}</Link>
     <Link to="/account">{session.user ? 'Account' : 'Sign in'}</Link>
   </div></header>
 }
@@ -61,6 +65,10 @@ function Home() {
       <div className="row"><h2><Gamepad2 /> Featured games</h2><Link to="/store">View all <ChevronRight size={16}/></Link></div>
       <Grid games={data.featured} />
     </section>}
+    {!!data.best?.length && <section>
+      <h2><Sparkles /> Best sellers</h2>
+      <Grid games={data.best} />
+    </section>}
     {data.deals.length > 0 && <section>
       <h2><BadgePercent /> Current deals</h2>
       <Grid games={data.deals} />
@@ -69,7 +77,8 @@ function Home() {
   </>
 }
 
-function Game() {
+function Game({ cart }: { cart: CartState }) {
+  const navigate = useNavigate()
   const { slug } = useParams()
   const { data, ...status } = useApi<Details>('/api/products/' + encodeURIComponent(slug ?? ''))
   const [selected, select] = useState<number>()
@@ -90,6 +99,10 @@ function Game() {
           <input type="radio" name="seller" checked={offer.id === choice?.id} onChange={() => select(offer.id)} />
           {offer.seller} <strong>{price(offer.priceCents)}</strong>
         </label>)}
+        {choice && <button className="cta" disabled={cart.ids.length >= 20 && !cart.ids.includes(choice.id)}
+          onClick={() => { cart.add(choice.id); navigate('/cart') }}>
+          {cart.ids.includes(choice.id) ? 'View cart' : cart.ids.length >= 20 ? 'Cart full' : 'Add to cart'}
+        </button>}
         {choice && <p className="summary" aria-live="polite"><CheckCircle2 size={17}/> Selected {choice.seller} · {price(choice.priceCents)}</p>}
       </div>
     </section>
@@ -98,17 +111,20 @@ function Game() {
 
 function Layout() {
   const session = useSession()
+  const cart = useCart()
   const { pathname, key } = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   return <>
-    <Header key={key} session={session} />
+    <Header count={cart.ids.length} key={key} session={session} />
     <main className="wrap">
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/store" element={<Store />} />
-        <Route path="/games/:slug" element={<Game key={pathname} />} />
-        <Route path="/account" element={<Account key="account" session={session} register={false} />} />
-        <Route path="/register" element={<Account key="register" session={session} register />} />
+        <Route path="/games/:slug" element={<Game cart={cart} key={pathname} />} />
+        <Route path="/account" element={<Account clear={cart.clear} key="account" session={session} register={false} />} />
+        <Route path="/register" element={<Account clear={cart.clear} key="register" session={session} register />} />
+        <Route path="/cart" element={<Cart key={cart.ids.join(',')} session={session} cart={cart} />} />
+        <Route path="/orders/:id?" element={<Orders />} />
         <Route path="*" element={<Status error={404} />} />
       </Routes>
     </main>

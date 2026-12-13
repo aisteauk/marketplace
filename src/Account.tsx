@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { post, type Session, type User } from './session'
 
-export function Account({ session, register }: { session: Session; register: boolean }) {
+export function Account({ session, register, clear }: { clear: () => void; session: Session; register: boolean }) {
+  const [params] = useSearchParams()
+  const back = params.get('return') === 'cart' ? '?return=cart' : ''
   const navigate = useNavigate()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -17,10 +19,11 @@ export function Account({ session, register }: { session: Session; register: boo
     try {
       if (user) {
         await post('auth/logout', {})
+        clear()
         navigate('/')
       } else {
         await post<User>(register ? 'auth/register' : 'auth/login', Object.fromEntries(fields))
-        navigate('/account', { replace: true })
+        navigate(back ? '/cart' : '/account', { replace: true })
       }
       refresh()
     } catch (err) {
@@ -37,7 +40,7 @@ export function Account({ session, register }: { session: Session; register: boo
     <small>VoltKey</small>
     <h1>{user ? 'My account' : heading}</h1>
     <form onSubmit={submit}>
-      {user ? <p>{user.email}</p> : <>
+      {user ? <><p>{user.email}</p><Link to="/orders">Order history</Link></> : <>
         <label>Email address
           <input type="email" name="email" required autoComplete="email" maxLength={254} />
         </label>
@@ -50,7 +53,7 @@ export function Account({ session, register }: { session: Session; register: boo
       {message && <p role="alert">{message}</p>}
       <button className="cta" disabled={busy}>{user ? 'Sign out' : heading}</button>
     </form>
-    {!user && <Link to={register ? '/account' : '/register'}>
+    {!user && <Link to={(register ? '/account' : '/register') + back}>
       {register ? 'Already registered? Sign in' : 'Create account'}
     </Link>}
   </section>

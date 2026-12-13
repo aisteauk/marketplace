@@ -2,6 +2,14 @@ import { useApi } from './api'
 
 export type User = { id: number; email: string }
 
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 export async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch('/api/' + path, {
     method: 'POST',
@@ -9,7 +17,7 @@ export async function post<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   })
   const data = await response.json()
-  if (!response.ok) throw new Error(data.error ?? 'Request failed.')
+  if (!response.ok) throw new ApiError(response.status, data.error ?? 'Request failed.')
   return data
 }
 

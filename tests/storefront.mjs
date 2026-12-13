@@ -10,7 +10,7 @@ try {
  await page.goto(host)
  await page.waitForSelector('.hero')
  await page.waitForFunction(()=>[...document.images].every(img=>img.naturalWidth>0))
- assert.equal(await page.locator('.card').count(),8)
+ assert(await page.locator('.card').count() >= 8)
  await page.screenshot({path:'.dev/home.png',fullPage:true})
  await page.click('.cta')
  await page.locator('label').last().click()

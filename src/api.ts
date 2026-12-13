@@ -14,6 +14,7 @@ export type Product = {
 
 export type HomeData = {
   banner: { label: string; product: Product } | null
+  best: Product[]
   featured: Product[]
   deals: Product[]
 }

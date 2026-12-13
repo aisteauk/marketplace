@@ -66,7 +66,14 @@ func home(ctx context.Context, db *pgxpool.Pool) (any, error) {
 			banner = map[string]any{"label": promos[0]["label"], "product": items[0]}
 		}
 	}
-	return map[string]any{"banner": banner, "featured": featured, "deals": deals}, nil
+	best, err := products(ctx, db, `JOIN (
+ SELECT o.product_slug, count(*) AS sold FROM order_items i JOIN offers o ON o.id=i.offer_id
+ GROUP BY o.product_slug
+) sales ON sales.product_slug=catalog.slug ORDER BY sold DESC,slug LIMIT 4`)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"best": best, "banner": banner, "featured": featured, "deals": deals}, nil
 }
 
 func detail(ctx context.Context, db *pgxpool.Pool, slug string) (any, error) {

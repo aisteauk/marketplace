@@ -14,7 +14,7 @@ On the original workstation the portable tools are already installed. On a fresh
 npm.cmd install --prefix .dev --ignore-scripts @embedded-postgres/windows-x64@19.0.0-beta.20
 ```
 
-In the first terminal, run the following. The helper starts PostgreSQL on loopback port 55432 and sets the API environment for this terminal. The demo setup creates missing tables and inserts sample rows in a transaction. Run setup again after upgrading from the initial three-game catalog. You can omit it on subsequent starts.
+In the first terminal, run the following. The helper starts PostgreSQL on loopback port 55432 and sets the API environment for this terminal. The demo setup creates missing tables and inserts sample rows in a transaction. Run setup again after upgrading from an earlier schema, including the storefront-only version. You can omit it on subsequent starts.
 
 ```powershell
 .\local-db.ps1
@@ -23,7 +23,7 @@ go run ./cmd/api -setup-demo
 go run ./cmd/api
 ```
 
-For an existing PostgreSQL server, skip the helper and set DATABASE_URL, HOST and PORT in your shell using .env.example as a guide. The Go service reads process environment variables directly. Use a dedicated development database. The portable setup stores its generated password and data in the ignored .dev folder. Keep that folder private. It contains the entire local database.
+For an existing PostgreSQL server, skip the helper and set DATABASE_URL, HOST, PORT and APP_ORIGIN in your shell using .env.example as a guide. The Go service reads process environment variables directly. Use a dedicated development database. The portable setup stores its generated password and data in the ignored .dev folder. Keep that folder private. It contains the entire local database.
 
 In another terminal at the repository root run the following. Skip npm ci when dependencies are already installed.
 
@@ -32,7 +32,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open http://localhost:5173. Vite forwards /api to http://127.0.0.1:8080. Keep that API port unless you also change vite.config.ts. Stop foreground services with Ctrl+C. To stop the portable database after stopping the API, run this from the root.
+Open http://localhost:5173. For local POST requests, use this exact origin or set APP_ORIGIN to your frontend origin without a trailing slash before starting Go. An HTTPS origin enables Secure cookies. Vite forwards /api to http://127.0.0.1:8080. Keep that API port unless you also change vite.config.ts. Stop foreground services with Ctrl+C. To stop the portable database after stopping the API, run this from the root.
 
 ```powershell
 .\.dev\node_modules\@embedded-postgres\windows-x64\native\bin\pg_ctl.exe stop -D .dev/data -m fast
@@ -79,6 +79,33 @@ node.exe tests/storefront.mjs
 
 - Go uses PostgreSQL views to select the lowest active seller price and its matching previous price. Scheduled banners, featured ranks and deals are database-driven. Original SVG covers are in public/art.
 - PostgreSQL pg_trgm handles typo search. Suggestions wait 240 ms and cancel stale requests. React Router keeps the query, filters, sort and page in the URL. Filtering and pagination run locally for eight games. Move them to SQL for a larger catalog.
-- Products use stable slugs. Each offer has a separate ID. Seller selection is local to the details page until the cart is built.
+- Products use stable slugs. Each offer has a separate ID. The cart keeps up to 20 distinct offer IDs in local storage and clears on logout or successful payment.
 - The demo initializer runs additive SQL and seeds in a transaction. The local role owns the cluster and is for development only.
-- Best sellers will come from paid order lines. Authentication, cart, checkout, order history and public deployment remain pending. The production frontend build is separate from the API.
+- The homepage ranks best sellers by purchased units and hides the section until the first paid demo order.
+- Accounts use Argon2id password hashes and 24-hour database sessions. The browser receives an HttpOnly cookie. The API stores only the token hash and checks the origin and JSON media type for POST requests. Login and registration share an in-memory throttle for this demo.
+- Checkout locks the selected offers and checks availability and prices. Each successful order stores the seller, title, edition, platform, region, paid price and a unique non-redeemable key. An order and its items commit together. Retrying the same request ID for the same buyer returns the original receipt.
+- This is a local demonstration. Payment and keys are simulated. No real card data is needed. There is no email verification, password recovery, seller dashboard or cross-device cart. The production frontend build is separate from the API. Public deployment and GitHub publishing are pending.
+
+## Try a purchase
+
+1. Visit /games/night-circuit and select Nova Keys. Add the offer, refresh and check that the cart still shows the same seller.
+2. Follow Sign in to checkout and create an account with a demo email and a unique password of at least 12 characters. Registration returns you to the cart.
+3. Select the decline option and simulate payment. The cart should remain available. Clear the option and confirm again.
+4. Save the demo key for comparison. Open Account, then Order history and reopen the receipt. The same key should be visible. Sign out before testing another account.
+
+The API exposes POST /api/auth/register, /api/auth/login and /api/auth/logout, GET /api/auth/me, POST /api/cart/quote and /api/checkout, and GET /api/orders and /api/orders/{id}. A quote is public. Payment and order access require a valid session.
+
+## Full integration checks
+
+Start Vite, install the browser test dependency described above, then run from the project root. The test process creates temporary local databases and drops them after the run. The browser test redirects only its own API calls to an isolated Go test server. Keep TEST_ADMIN_URL local.
+
+```powershell
+.\local-db.ps1
+$env:TEST_ADMIN_URL = $env:DATABASE_URL
+$env:TEST_BROWSER = '1'
+Set-Location server
+go test -count=1 -v ./...
+go vet ./...
+```
+
+These checks cover account registration, duplicate emails, session refresh and expiry, cart persistence, declined and successful payments, concurrent retries, price changes, rollback and receipt ownership. The separate storefront smoke test uses the running API and checks search timing, Back navigation, filters and mobile layout.
