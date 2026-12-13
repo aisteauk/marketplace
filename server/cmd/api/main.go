@@ -31,6 +31,7 @@ func routes(db *pgxpool.Pool) http.Handler {
 		respond(w, 200, map[string]string{"status": "ok"})
 	})
 	registerCatalog(mux, db)
+	registerAuth(mux, db)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 404, map[string]string{"error": "Unknown endpoint"})
 	})
@@ -40,7 +41,7 @@ func routes(db *pgxpool.Pool) http.Handler {
 // Run explicitly from server/. Normal server startup never modifies data.
 func setup(ctx context.Context, db *pgxpool.Pool) error {
 	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
-		for _, path := range []string{"../db/migrations/001_catalog.sql", "../db/migrations/002_storefront.sql", "../db/seeds/demo.sql", "../db/seeds/storefront.sql"} {
+		for _, path := range []string{"../db/migrations/001_catalog.sql", "../db/migrations/002_storefront.sql", "../db/migrations/003_accounts.sql", "../db/seeds/demo.sql", "../db/seeds/storefront.sql"} {
 			sql, err := os.ReadFile(path)
 			if err != nil {
 				return err

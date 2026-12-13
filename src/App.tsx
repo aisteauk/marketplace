@@ -4,6 +4,8 @@ import { ArrowRight, BadgePercent, CheckCircle2, ChevronRight, Gamepad2, Globe, 
 import { price, useApi, type Details, type HomeData, type Product } from './api'
 import { Grid, Status } from './catalog'
 import { Store } from './Store'
+import { Account } from './Account'
+import { useSession, type Session } from './session'
 import './App.css'
 
 function Suggestions({ query }: { query: string }) {
@@ -16,7 +18,7 @@ function Suggestions({ query }: { query: string }) {
   </div>
 }
 
-function Header() {
+function Header({ session }: { session: Session }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [term, setTerm] = useState(params.get('q') ?? '')
@@ -37,6 +39,7 @@ function Header() {
       {open && query && <Suggestions query={query} />}
     </form>
     <span className="currency"><Globe size={17}/> EUR</span>
+    <Link to="/account">{session.user ? 'Account' : 'Sign in'}</Link>
   </div></header>
 }
 
@@ -94,15 +97,18 @@ function Game() {
 }
 
 function Layout() {
+  const session = useSession()
   const { pathname, key } = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   return <>
-    <Header key={key} />
+    <Header key={key} session={session} />
     <main className="wrap">
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/store" element={<Store />} />
         <Route path="/games/:slug" element={<Game key={pathname} />} />
+        <Route path="/account" element={<Account key="account" session={session} register={false} />} />
+        <Route path="/register" element={<Account key="register" session={session} register />} />
         <Route path="*" element={<Status error={404} />} />
       </Routes>
     </main>

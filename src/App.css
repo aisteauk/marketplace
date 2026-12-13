@@ -73,3 +73,21 @@ label:has(:checked) { border-color:var(--mint); }
   .filters > * { flex:auto; min-width:0; }
 }
 @media(max-width:370px) { .grid { grid-template-columns:1fr; } }
+
+.account { width:min(440px,100%); margin:1rem auto; padding:clamp(1rem, 4vw, 2rem); background:var(--panel); border:1px solid var(--line); border-radius:18px; overflow-wrap:anywhere; }
+.account h1 { font-size:2rem; }
+.account form, .account label { display:grid; background:transparent; padding:0; border:none; margin:1rem 0; gap:.5rem; color:white; min-width:0; }
+.account label { margin:0; cursor:auto; }
+.account input { padding:.85rem; border:1px solid #444c69; border-radius:9px; background:#0b0e18; }
+.account input:focus { border-color:var(--mint); }
+.account .cta { margin-top:.5rem; width:100%; justify-content:center; }
+[role=alert] { color:#ffada2; }
+button:disabled { opacity:.65; cursor:wait; }
+@media(max-width:700px) {
+  .bar { gap:.7rem; }
+  .bar form { order:4; }
+  .bar nav { gap:.75rem; }
+  .bar .brand { font-size:1.2rem; }
+  .bar .brand svg { width:21px; }
+  .bar { font-size:.9rem; }
+}

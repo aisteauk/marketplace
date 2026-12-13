@@ -32,6 +32,22 @@ try {
  assert.equal(await page.locator('.card h3').first().innerText(),'Night Circuit')
  await page.fill('[aria-label="max price"]','0')
  await page.waitForSelector('text=No games match')
+ await page.goBack()
+ await page.waitForSelector('.card')
+ assert.equal(await page.inputValue('[aria-label="max price"]'),'18.99')
+ await page.route('**/api/products?q=ember', async route => {
+   await new Promise(resolve => setTimeout(resolve, 750))
+   await route.continue()
+ })
+ const pending = page.waitForRequest('**/api/products?q=ember')
+ await page.fill('input[type=search]','ember')
+ await pending
+ await page.fill('input[type=search]','night')
+ await page.waitForSelector('.suggestions a:text("Night Circuit")')
+ await page.waitForTimeout(800)
+ assert.match(await page.innerText('.suggestions'), /Night Circuit/)
+ await page.press('input[type=search]','Enter')
+ await page.waitForSelector('h1:text("night")')
  await page.setViewportSize({width:375,height:812})
  for (const url of ['/','/games/night-circuit','/store','/store?q=zzzzz']) {
    await page.goto(host+url)

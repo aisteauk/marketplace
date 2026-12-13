@@ -13,7 +13,7 @@ import (
 )
 
 // Only run against a local cluster with permission to create a disposable database.
-func TestStorefront(t *testing.T) {
+func testDB(t *testing.T) *pgxpool.Pool {
 	url := os.Getenv("TEST_ADMIN_URL")
 	if url == "" {
 		t.Skip("set TEST_ADMIN_URL for PostgreSQL integration tests")
@@ -24,7 +24,7 @@ func TestStorefront(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Close()
+	t.Cleanup(admin.Close)
 	cfg := admin.Config()
 	if cfg.ConnConfig.Host != "127.0.0.1" {
 		t.Fatal("requires local PostgreSQL")
@@ -33,23 +33,28 @@ func TestStorefront(t *testing.T) {
 	if _, err = admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		if _, err := admin.Exec(ctx, "DROP DATABASE "+name); err != nil {
 			t.Error(err)
 		}
-	}()
+	})
 	cfg.ConnConfig.Database = name
 	db, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(db.Close)
 	for i := 0; i < 2; i++ {
 		if err := setup(ctx, db); err != nil {
 			t.Fatal(err)
 		}
 	}
 
+	return db
+}
+func TestStorefront(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
 	handler := routes(db)
 	get := func(path string, status int, out any) {
 		t.Helper()
