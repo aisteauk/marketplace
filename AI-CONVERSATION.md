@@ -1,0 +1,321 @@
+# AI conversation
+
+## User | Pasted text.txt
+
+# Project: Digital Gaming Marketplace
+
+## 1. Objective
+
+Help me develop a fully functional digital gaming marketplace web application inspired by Eneba's marketplace functionality, using a distinct visual design with a similar gaming-oriented aesthetic.
+
+This project is part of an internship application. The goal is to demonstrate my software development skills, architectural decisions, problem-solving abilities and ability to work effectively with AI coding agents.
+
+The assignment must be completed within seven days.
+
+## 2. Technology requirements
+
+Use the following technologies:
+
+- **Frontend:** React, preferably with TypeScript.
+- **Backend:** PHP or Go.
+- **API:** REST or GraphQL.
+- **Database:** Choose a suitable database based on the project's requirements.
+- **Version control:** Git and GitHub.
+- **Deployment:** A free-tier hosting service, such as Render or Vercel.
+
+The architecture, database schema, libraries and implementation approach are flexible. Prefer maintainable and understandable solutions over unnecessary complexity.
+
+## 3. Functional requirements
+
+### Homepage
+
+Create a landing page consisting of multiple dynamic content sections, such as:
+
+- Promotional banners.
+- Best-selling products.
+- Current deals.
+- Featured products.
+
+Each section must retrieve its content from a corresponding backend service or database. Product and promotional content must not be hardcoded directly into the frontend.
+
+### Store
+
+Create a product catalog where users can:
+
+- Browse all available marketplace products.
+- Filter products by platform, region and price.
+- Sort products.
+- Search for products by name.
+- Navigate to individual product pages.
+
+### Global search
+
+Implement a search feature accessible throughout the application.
+
+The search should:
+
+- Find products by name.
+- Support partial product names.
+- Handle minor spelling mistakes where reasonably possible.
+- Display relevant matching products.
+- Handle situations where no results are found.
+
+### Product details page
+
+Create an individual page for each product.
+
+Display relevant information, such as:
+
+- Product name and image.
+- Product description.
+- Platform.
+- Region.
+- Available seller offers.
+- Prices.
+
+Multiple sellers must be able to offer the same product. Users should be able to compare available offers and select which one they want to purchase.
+
+### Shopping cart and checkout
+
+Implement a complete purchasing workflow that allows users to:
+
+- Add selected product offers to their shopping cart.
+- View and remove items from the cart.
+- Review their order.
+- Complete a simulated payment.
+- Receive purchased digital activation keys after successful payment.
+
+Payment must be simulated or use a payment provider's test environment. No real money should be involved.
+
+### Authentication and user accounts
+
+Implement user authentication with:
+
+- Account registration.
+- Login.
+- Logout.
+- Protected routes or backend endpoints.
+- Order history.
+
+Only authenticated users should be able to complete checkout and access their personal order history.
+
+### Visual design
+
+Create a cohesive gaming marketplace interface inspired by Eneba's overall aesthetic, while maintaining a distinct visual identity.
+
+Pay attention to:
+
+- Color palette.
+- Typography.
+- Spacing.
+- Product cards.
+- Navigation.
+- Buttons and form elements.
+- Responsive layouts.
+- Consistency across all pages.
+
+## 4. Development approach
+
+Before implementing the application:
+
+1. Analyze the assignment requirements.
+2. Recommend an appropriate technology stack.
+3. Define a realistic project scope for seven days.
+4. Propose the application architecture.
+5. Design the database schema.
+6. Identify the necessary API endpoints.
+7. Break development into manageable stages.
+
+Do not attempt to implement the entire application at once.
+
+For each development stage:
+
+- Explain the purpose of the implementation.
+- Explain important technical decisions and alternatives.
+- Write clean, readable and maintainable code.
+- Test the implemented functionality.
+- Identify potential problems and edge cases.
+- Provide instructions for running and verifying the implementation.
+
+Ask me for clarification when important decisions cannot be made from the requirements.
+
+Prioritize quality and completeness over the number of additional features. A smaller number of well-implemented features is preferable to many poorly implemented features.
+
+## 5. Code quality and security
+
+Follow reasonable software development practices:
+
+- Organize files and components logically.
+- Separate frontend, backend and database responsibilities.
+- Validate user input.
+- Store passwords securely using password hashing.
+- Protect authenticated endpoints.
+- Handle loading, empty and error states.
+- Store sensitive configuration in environment variables.
+- Avoid unnecessary dependencies and overengineering.
+- Make the code understandable enough for me to explain during an interview.
+
+## 6. AI collaboration rules
+
+Act as my software development partner and technical mentor.
+
+- Explain unfamiliar concepts in accessible language.
+- Help me understand the code rather than simply generating it.
+- Explain why architectural and implementation decisions are made.
+- Clearly communicate assumptions and limitations.
+- Keep a complete, unedited history of our conversations, including both my prompts and your responses, for submission.
+- Do not claim that a feature works unless it has been tested.
+
+## 7. Final deliverables
+
+The completed project must include:
+
+- GitHub repository link or links containing the source code.
+- A publicly accessible, deployed version of the application.
+- Full AI conversation history in a Markdown file or a shareable AI conversation link.
+
+Additionally, prepare a README containing:
+
+- Project description.
+- Technology stack.
+- Installation instructions.
+- Environment variable configuration.
+- Database setup instructions.
+- Architecture overview.
+- Implemented features.
+- Known limitations.
+- Important technical decisions and their justification.
+
+## 8. First task
+
+Start by analyzing these requirements. Recommend a suitable technology stack, project architecture, database structure and realistic seven-day development roadmap.
+
+Explain your recommendations and their trade-offs before generating any code.
+
+## User | Request
+
+[https://www.eneba.com/lt/?srsltid=AY6E9636Sze3CA6F70t1A9UqOfaJOp9yOnO7k1SYT8kvFBqheO_rLwN4](https://www.eneba.com/lt/?srsltid=AY6E9636Sze3CA6F70t1A9UqOfaJOp9yOnO7k1SYT8kvFBqheO_rLwN4) 
+
+## Assistant | Progress update
+
+I’ll read the project brief, inspect the workspace, and review the linked storefront to see which parts of the design and functionality matter for this build.
+
+## Assistant | Progress update
+
+The workspace already has a React, TypeScript, and Vite starter. I found no configured Git remote, and Go, PHP, Docker, and PostgreSQL weren’t on the shell’s PATH. I’ll account for setup on day one and keep this first step to planning and the requested conversation record.
+
+## Assistant | Progress update
+
+The plan now separates products, seller offers, and purchased items. That lets a buyer choose a specific seller and keeps the receipt accurate if prices change later. I’ve also scheduled a small public deployment on day one so hosting issues surface early.
+
+## User
+
+continue work
+
+## Assistant | Progress update
+
+I’ll check whether the interrupted save created either file, then finish and verify the planning documents without overwriting existing work.
+
+## Assistant | Progress update
+
+Neither file was created by the interrupted save. I’ve reconstructed the plan and added checks for price changes, duplicate purchases, and access to another buyer’s order. I’ll verify the saved transcript against the original pasted brief.
+
+## Assistant | Response
+
+I recommend **keeping React, TypeScript and Vite, adding a Go REST API, and using PostgreSQL on Neon**. Deploy the built frontend and API together on Render. That gives you one public URL and keeps sign-in and checkout on the same origin.
+
+The [development plan](./docs/development-plan.md) covers the database schema, API endpoints, trade-offs and daily verification steps. I also started the [conversation record](./AI-CONVERSATION.md) with your original brief, link and our messages.
+
+### The key design decision
+
+A **product** is a specific game edition, platform and region. An **offer** is one seller’s price for that product. The cart holds offer IDs so a buyer who picks the second-cheapest seller gets exactly that offer. At checkout, Go rechecks the price and saves the order, seller, paid price and unique demo key together. A price change sends the buyer back to review.
+
+Use PostgreSQL’s [trigram matching](https://www.postgresql.org/docs/current/pgtrgm.html) for typos alongside exact and partial matches. This avoids running a separate search service. The main hosting trade-off is that [Render’s free service](https://render.com/docs/free) sleeps after 15 idle minutes, so the first visit may be slow.
+
+### Seven-day roadmap
+
+| Day | Finish and verify |
+|---|---|
+| 1 | Set up Go, PostgreSQL and GitHub. Deploy one database-backed listing. |
+| 2 | Build the dynamic homepage and product pages with competing offers. |
+| 3 | Add catalog filters, sorting and global search. Test typos and empty results. |
+| 4 | Add registration, login, logout and server-side access checks. |
+| 5 | Complete cart, review, simulated payment and key delivery. Test declines and duplicate submissions. |
+| 6 | Add order history. Verify privacy with two accounts and test mobile layouts. |
+| 7 | Fix issues, repeat the purchase on the public site and verify the README and submission links. |
+
+I assumed an English interface, EUR, 12–16 seeded listings, three sellers and non-redeemable demo keys. I’d leave seller dashboards and real payments outside this week’s scope.
+
+**No application code was changed or tested.** The repository has a starter and no configured Git remote. Go wasn’t on the shell’s PATH, so setup is the first implementation step.
+
+## User
+
+Start implementing the needed setup so we can start creating the project
+
+## Assistant | Progress update
+
+I’ll check the available tools, then set up the first working connection between React, Go, and PostgreSQL. I’ll keep the setup reproducible and record what I can verify locally.
+
+## Assistant | Progress update
+
+Go is installed inside the project, and its download passed the checksum check. I’m keeping the local tools, database files, and credentials out of Git so the repository stays portable.
+
+## Assistant | Progress update
+
+PostgreSQL started successfully on localhost. I’m adding three sample games with two sellers each so we can verify that the API returns the lowest available price and that rerunning setup preserves the data.
+
+## Assistant | Progress update
+
+The Go tests and frontend build passed. Vite was already running, so I reused it and confirmed that `/api/products` returns all three games with the correct lowest prices. I’ll check the rendered page and document how to restart the services.
+
+## Assistant | Progress update
+
+Chrome rendered all three games with the expected euro prices. The full lint check and Go vet also passed. I’m finishing the README and conversation record, including how to restart the API after changing Go code.
+
+## Assistant | Response
+
+**The local marketplace is running at [localhost:5173](http://localhost:5173).** React now loads three sample games from the Go API and PostgreSQL. Each game has two seller offers, and the catalog shows the lowest active price.
+
+I verified the rendered prices in Chrome, ran the database setup twice, and passed the frontend build, lint, Go tests and Go vet.
+
+I installed Go and PostgreSQL inside the ignored `.dev` folder and reused your running Vite server. The API is running in the background. The [README](./README.md) explains how to stop it and restart after Go changes. I also updated the [conversation record](./AI-CONVERSATION.md).
+
+This stage is local only. GitHub and public hosting are still pending. The next stage is the dynamic homepage and product pages with seller comparison.
+
+## User
+
+continue implementing the project according to our development plan
+
+## Assistant | Progress update
+
+I’ll work on the next stage from the plan, starting with the database-backed homepage and product pages where buyers can compare sellers. I’ll check the current files and running services first.
+
+## Assistant | Progress update
+
+The local PostgreSQL installation includes `pg_trgm`, so we can use it for typo-tolerant search. I’m also keeping each discount tied to the same seller’s current and previous prices, so the storefront can’t accidentally show a misleading deal.
+
+## Assistant | Progress update
+
+The new API returned the scheduled promotion, four featured games, and four deals. The query `orbt` also found *Orbit Breaker*. I’m connecting those responses to the storefront and adding original cover illustrations for the eight fictional games.
+
+## Assistant | Progress update
+
+The React build passed with the new homepage, game pages, and store controls. Search runs in PostgreSQL. With eight games, filtering and pagination run in the browser, and the URL keeps those choices when you go back. I’ll now check the layout and interactions in Chrome.
+
+## Assistant | Progress update
+
+Chrome passed the checks for seller selection, typo search, sorting, pagination, empty results, and mobile page widths. I’ll add a database test for expired promotions and games with no active offers, using a separate test database so the running demo stays intact.
+
+## Assistant | Progress update
+
+The database test passed, including repeated setup, promotion expiry, and unavailable offers. The production build, lint, Go vet, and browser checks also passed after the component cleanup. I’ll record the results and save this stage in local Git.
+
+## Assistant | Response
+
+**[Open the local storefront](http://localhost:5173)** to try the homepage, store, and seller comparison. I used VoltKey as a working name and added eight fictional games with original illustrations.
+
+Try searching for `orbt`, then open *Orbit Breaker* and select the second seller. The store also supports platform, region, and price filters, sorting, and pagination. Those controls run in the browser for this small catalog. PostgreSQL handles search and pricing.
+
+**Verified** in Chrome and a separate PostgreSQL test database. The production build, lint, Go tests, and Go vet passed. The [README](./README.md) includes setup and test instructions.
+
+Seller selection currently lasts only on the product page. Authentication is next, followed by the cart, simulated checkout, and order history. Best sellers will use paid orders once checkout exists. GitHub and public deployment are still pending.

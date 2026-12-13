@@ -1,0 +1,42 @@
+import { createRequire } from 'node:module'
+const { chromium } = createRequire(new URL('../.dev/package.json', import.meta.url))('playwright-core')
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({channel:'chrome'})
+try {
+ const page = await browser.newPage()
+ page.setDefaultTimeout(5000)
+ page.on('pageerror',console.error)
+ const host='http://localhost:5173'
+ await page.goto(host)
+ await page.waitForSelector('.hero')
+ await page.waitForFunction(()=>[...document.images].every(img=>img.naturalWidth>0))
+ assert.equal(await page.locator('.card').count(),8)
+ await page.screenshot({path:'.dev/home.png',fullPage:true})
+ await page.click('.cta')
+ await page.locator('label').last().click()
+ assert.match(await page.innerText('.summary'),/Nova Keys/)
+ await page.fill('input[type=search]','orbt')
+ await page.waitForSelector('.suggestions a')
+ await page.click('.suggestions a')
+ await page.waitForSelector('h1:text("Orbit Breaker")')
+ await page.goto(host+'/games/unknown')
+ await page.waitForSelector('.notice:text("Page not found")')
+ await page.goto(host+'/store')
+ await page.click('.pages button:last-child')
+ await page.waitForSelector('.card')
+ assert.equal(await page.locator('.card').count(),2)
+ await page.selectOption('[aria-label=platform]','Steam')
+ await page.selectOption('[aria-label=region]','Europe')
+ await page.fill('[aria-label="max price"]','18.99')
+ await page.selectOption('[aria-label=Sort]','desc')
+ assert.equal(await page.locator('.card h3').first().innerText(),'Night Circuit')
+ await page.fill('[aria-label="max price"]','0')
+ await page.waitForSelector('text=No games match')
+ await page.setViewportSize({width:375,height:812})
+ for (const url of ['/','/games/night-circuit','/store','/store?q=zzzzz']) {
+   await page.goto(host+url)
+   await page.waitForSelector('.hero, .details, .card, main > p')
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ }
+ console.log('Browser smoke checks passed')
+} finally { await browser.close() }

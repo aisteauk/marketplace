@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#080f47"/><stop offset=".58" stop-color="#7a47cf"/><stop offset="1" stop-color="#f694be"/></linearGradient>
+<linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff5a8"/><stop offset="1" stop-color="#fc316d"/></linearGradient>
+<mask id="stripe"><path stroke="white" stroke-width="800" stroke-dasharray="16 3" d="M400 0V450"/></mask>
+<filter id="blur"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<rect width="800" height="450" fill="url(#sky)"/>
+<path stroke="#fff" opacity=".7" stroke-width="2" d="M657 111h1M744 341h3M385 131h3M450 391h1M82 416h1M273 169h3M304 90h1M437 211h2M321 33h3M202 47h1M399 309h2M470 363h2M735 322h2M75 202h1M657 408h1M656 272h3M647 106h1M108 97h2M430 128h1M217 185h3M406 346h1M88 221h2M761 249h2M508 206h3M266 409h2M267 82h1M758 302h3M630 128h1M164 236h1M644 345h3M177 376h2M719 124h1M137 309h3M69 173h1M24 388h3M542 266h3M295 286h1M77 202h2M301 342h3M416 148h1M419 125h1M140 159h1M423 34h3M241 35h3M777 278h1M147 146h2M508 310h3M563 254h1M39 347h3M599 200h2M715 4h2M360 40h2M328 400h2M785 268h2M445 244h3M430 337h1M791 253h3M96 134h3M627 183h2M598 124h2M767 366h3M674 312h3M164 309h3M55 404h2M558 353h3M512 344h2M436 238h3M373 223h3M310 110h2M703 53h2M527 322h2M769 354h2M599 403h1M251 11h3M643 133h2M105 263h1M244 348h2M595 249h3M516 14h3M271 275h1M306 149h2M573 4h2M456 226h2M430 368h3M360 250h1M657 214h2M121 163h3M99 303h1M41 356h3M221 65h1M65 295h1M609 402h1M760 0h1M125 130h2M468 403h3M731 185h1M219 31h1M728 286h2M593 80h2M72 33h3M336 349h1M558 210h3M40 369h3M498 397h3M199 185h3M451 293h2M196 287h3M570 412h2M766 197h1M168 3h1M193 9h3M208 265h1M72 379h3M427 275h3M518 299h3"/>
+<circle cx="420" cy="218" r="156" fill="url(#sun)"/><circle cx="447" cy="246" r="143" fill="#26184f"/><ellipse cx="427" cy="220" rx="330" ry="47" transform="rotate(-23 427 220)" fill="none" stroke="#ffb6de" stroke-width="16" stroke-dasharray="950 800"/><path fill="#171333" stroke="#7eeaff" stroke-width="3" d="M226 301L509 150 406 271 382 248 334 314 329 263Z"/><path fill="white" d="M226 301L509 150 329 263Z"/>
+</svg>

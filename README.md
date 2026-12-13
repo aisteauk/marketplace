@@ -1,32 +1,84 @@
-# React + TypeScript + Vite
+# Gaming Marketplace
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A digital game marketplace internship project. VoltKey connects React and TypeScript through Vite to a Go REST service and PostgreSQL. The catalog displays the cheapest active offer from active sellers per game. All listings are fictional. See the [development plan](docs/development-plan.md) for later stages.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Use Node.js 26 with npm, Go 1.27.5 and a dedicated PostgreSQL development database with pg_trgm available. Start in the repository root. Commands below use Windows PowerShell.
 
-## React Compiler
+### Windows x64 setup
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+On the original workstation the portable tools are already installed. On a fresh clone, install Go on PATH or extract the official Windows x64 Go zip into .dev so that .dev/go/bin/go.exe exists. Install the local PostgreSQL binaries once.
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+npm.cmd install --prefix .dev --ignore-scripts @embedded-postgres/windows-x64@19.0.0-beta.20
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+In the first terminal, run the following. The helper starts PostgreSQL on loopback port 55432 and sets the API environment for this terminal. The demo setup creates missing tables and inserts sample rows in a transaction. Run setup again after upgrading from the initial three-game catalog. You can omit it on subsequent starts.
+
+```powershell
+.\local-db.ps1
+Set-Location server
+go run ./cmd/api -setup-demo
+go run ./cmd/api
+```
+
+For an existing PostgreSQL server, skip the helper and set DATABASE_URL, HOST and PORT in your shell using .env.example as a guide. The Go service reads process environment variables directly. Use a dedicated development database. The portable setup stores its generated password and data in the ignored .dev folder. Keep that folder private. It contains the entire local database.
+
+In another terminal at the repository root run the following. Skip npm ci when dependencies are already installed.
+
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open http://localhost:5173. Vite forwards /api to http://127.0.0.1:8080. Keep that API port unless you also change vite.config.ts. Stop foreground services with Ctrl+C. To stop the portable database after stopping the API, run this from the root.
+
+```powershell
+.\.dev\node_modules\@embedded-postgres\windows-x64\native\bin\pg_ctl.exe stop -D .dev/data -m fast
+```
+
+### Restart the initial background API
+
+The first setup session launched .dev/api.exe in the background. Before switching to go run, stop only that executable from the repository root. Then follow the first terminal steps above and restart go run after backend edits.
+
+```powershell
+Get-Process -Name api -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$PWD\.dev\api.exe" } | Stop-Process
+```
+
+## Verify
+
+```powershell
+npm.cmd run lint
+npm.cmd run build
+Invoke-RestMethod http://localhost:5173/api/health
+Invoke-RestMethod http://localhost:5173/api/products
+.\local-db.ps1
+Set-Location server
+go test ./...
+go vet ./...
+```
+
+Expect status ok and eight games on a fresh demo database. Go serves GET /api/home, /api/products?q=orbt and /api/products/night-circuit. Visit the homepage, open the spotlight and select the second seller. Search for orbt to find Orbit Breaker, then combine store filters and use Back. A missing game should show a recovery link.
+
+To test database behavior from the server directory after running the local helper, use the commands below. The test creates and drops its own local database, so the role needs CREATEDB. It checks repeat setup, promotion expiry, search, price ordering, unavailable offers and missing games.
+
+```powershell
+$env:TEST_ADMIN_URL = $env:DATABASE_URL
+go test -count=1 -v ./...
+```
+
+For the browser smoke test, start both servers with the sample database, install Chrome and run from the project root.
+
+```powershell
+npm.cmd install --prefix .dev playwright-core
+node.exe tests/storefront.mjs
+```
+
+## Decisions and limits
+
+- Go uses PostgreSQL views to select the lowest active seller price and its matching previous price. Scheduled banners, featured ranks and deals are database-driven. Original SVG covers are in public/art.
+- PostgreSQL pg_trgm handles typo search. Suggestions wait 240 ms and cancel stale requests. React Router keeps the query, filters, sort and page in the URL. Filtering and pagination run locally for eight games. Move them to SQL for a larger catalog.
+- Products use stable slugs. Each offer has a separate ID. Seller selection is local to the details page until the cart is built.
+- The demo initializer runs additive SQL and seeds in a transaction. The local role owns the cluster and is for development only.
+- Best sellers will come from paid order lines. Authentication, cart, checkout, order history and public deployment remain pending. The production frontend build is separate from the API.
