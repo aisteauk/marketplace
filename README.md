@@ -1,111 +1,147 @@
-# Gaming Marketplace
+# VoltKey
 
-A digital game marketplace internship project. VoltKey connects React and TypeScript through Vite to a Go REST service and PostgreSQL. The catalog displays the cheapest active offer from active sellers per game. All listings are fictional. See the [development plan](docs/development-plan.md) for later stages.
+VoltKey is an internship project inspired by the shopping flow of [Eneba](https://www.eneba.com/lt/). Compare digital game offers, choose a seller, simulate payment and retrieve one demo key per purchased unit. The games, artwork, sellers and keys are fictional. No card data or real payment is involved.
 
-## Run locally
+[Development plan](docs/development-plan.md) · [AI conversation history](AI-CONVERSATION.md)
 
-Use Node.js 26 with npm, Go 1.27.5 and a dedicated PostgreSQL development database with pg_trgm available. Start in the repository root. Commands below use Windows PowerShell.
+**Submission status** — Local build and tests verified. GitHub and public demo URLs are pending publication. The repository includes a [Dockerfile](Dockerfile) and a [Render Blueprint](render.yaml).
 
-### Windows x64 setup
+## Assignment review
 
-On the original workstation the portable tools are already installed. On a fresh clone, install Go on PATH or extract the official Windows x64 Go zip into .dev so that .dev/go/bin/go.exe exists. Install the local PostgreSQL binaries once.
+| Area | Implementation and verification |
+| --- | --- |
+| Homepage | The Go API reads the scheduled promotion, featured rankings, paid sales and current discounts from PostgreSQL. Tests expire the promotion and check the ranking after purchase. |
+| Store and search | Search from any page, filter by platform, region and price, sort and paginate. The URL preserves choices. Tests cover partial titles, typos, stale responses, empty results, price boundaries and Back navigation. |
+| Product and seller selection | Cards and details show artwork, platform, region, seller and price. Product pages include descriptions and edition. A selected offer travels in the product link. An unavailable offer requires a new selection. |
+| Cart and checkout | Add or remove offers, adjust 1–5 units, review the quote and simulate approval or decline. Tests include different sellers for the same title, simultaneous retries, price changes, unavailable offers and transaction rollback. |
+| Accounts and delivery | Registration, login, refresh, expiry, logout, protected checkout, private history and receipts with copyable keys. Tests include a second buyer requesting the first buyer's receipt. |
+| Presentation | Original SVG covers, bundled Inter and Space Grotesk fonts, responsive grids and keyboard-accessible filters. Chrome checks desktop and mobile widths. |
+| Deployment | Go serves the React build, assets, deep links and REST API together. Browser tests use this production handler. Hosting still requires a GitHub repository, a hosted database and a Render service. |
+
+## Run from a fresh clone
+
+Use Node.js 26 with npm, Go 1.27.5 and PostgreSQL with the `pg_trgm` extension available. The examples use PowerShell in the repository root. Downloaded tools, databases, dependency folders and secrets are excluded from Git.
+
+### 1. Install frontend and test dependencies
+
+```powershell
+npm.cmd ci
+```
+
+### 2. Connect PostgreSQL
+
+**Windows x64 with the local helper.** Install the portable binaries once, then run the helper in each new API terminal. Go can be installed on PATH or extracted to `.dev/go/bin/go.exe`.
 
 ```powershell
 npm.cmd install --prefix .dev --ignore-scripts @embedded-postgres/windows-x64@19.0.0-beta.20
+.\local-db.ps1
 ```
 
-In the first terminal, run the following. The helper starts PostgreSQL on loopback port 55432 and sets the API environment for this terminal. The demo setup creates missing tables and inserts sample rows in a transaction. Run setup again after upgrading from an earlier schema, including the storefront-only version. You can omit it on subsequent starts.
+The helper starts a loopback-only server on port 55432, generates a local password on first use and sets the API environment for this shell. Keep `.dev/` private. It contains the database and password. Its database owner is for local development only.
+
+**Existing PostgreSQL on any platform.** Skip the helper, create a dedicated database and set the variables below in the shell. The role needs permission to create tables, views and `pg_trgm`. On macOS or Linux use `npm` in place of `npm.cmd` and `export NAME=value` for environment variables.
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Required PostgreSQL connection string. Use the provider's TLS-enabled connection string for hosted data. |
+| `HOST` | Use `127.0.0.1` for local development. Leave unset on Render to bind all interfaces. |
+| `PORT` | Defaults to `8080`. Vite proxies `/api` to port 8080. Render supplies its own port. |
+| `APP_ORIGIN` | Exact frontend origin, including scheme and port. Defaults to `http://localhost:5173` for Vite. Required with `-web` unless Render supplies `RENDER_EXTERNAL_URL`. |
+| `TEST_ADMIN_URL` | Tests only. Use a disposable-capable local PostgreSQL role on `127.0.0.1` with CREATEDB. Never configure this on a public service. |
+| `TEST_BROWSER` | Tests only. Set to `1` to include both Chrome scenarios. |
+
+[.env.example](.env.example) contains placeholders. The API reads process variables directly. It does not load dotenv files. Never expose the database URL through Vite.
+
+### 3. Initialize the demo and start both development servers
 
 ```powershell
-.\local-db.ps1
 Set-Location server
 go run ./cmd/api -setup-demo
 go run ./cmd/api
 ```
 
-For an existing PostgreSQL server, skip the helper and set DATABASE_URL, HOST, PORT and APP_ORIGIN in your shell using .env.example as a guide. The Go service reads process environment variables directly. Use a dedicated development database. The portable setup stores its generated password and data in the ignored .dev folder. Keep that folder private. It contains the entire local database.
+Run setup from `server/` after pulling database changes. It serializes concurrent initializations and records applied SQL filenames in `applied_scripts`. New scripts run in one transaction. Repeating setup preserves previous purchases and avoids reinserting sales. Add new scripts to the ordered list in `server/cmd/api/main.go` when changing the schema.
 
-In another terminal at the repository root run the following. Skip npm ci when dependencies are already installed.
+Use a second terminal at the root.
 
 ```powershell
-npm.cmd ci
 npm.cmd run dev
 ```
 
-Open http://localhost:5173. For local POST requests, use this exact origin or set APP_ORIGIN to your frontend origin without a trailing slash before starting Go. An HTTPS origin enables Secure cookies. Vite forwards /api to http://127.0.0.1:8080. Keep that API port unless you also change vite.config.ts. Stop foreground services with Ctrl+C. To stop the portable database after stopping the API, run this from the root.
-
-```powershell
-.\.dev\node_modules\@embedded-postgres\windows-x64\native\bin\pg_ctl.exe stop -D .dev/data -m fast
-```
-
-### Restart the initial background API
-
-The first setup session launched .dev/api.exe in the background. Before switching to go run, stop only that executable from the repository root. Then follow the first terminal steps above and restart go run after backend edits.
+Open [VoltKey](http://localhost:5173) and [API health](http://localhost:5173/api/health). Use the exact configured origin for POST requests. To stop foreground servers press Ctrl+C. On the original development machine only, a background API may already occupy port 8080. Before switching to `go run`, stop that project binary from the root.
 
 ```powershell
 Get-Process -Name api -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$PWD\.dev\api.exe" } | Stop-Process
 ```
 
-## Verify
+Stop the portable database after stopping the API with `.\.dev\node_modules\@embedded-postgres\windows-x64\native\bin\pg_ctl.exe stop -D .dev/data -m fast`.
+
+## Reviewer walkthrough
+
+1. Search for `orbt` to find Orbit Breaker. Search for Ember Valley to compare the Steam and Xbox listings. Test an empty query result and clear the filters.
+2. Open [Night Circuit](http://localhost:5173/store?q=night). Pick Nova Keys on the card, add it twice, then open the product. Confirm Nova Keys is selected. Choose Pixel Supply and add that offer too.
+3. Adjust the two cart lines to four Nova Keys units and one Pixel Supply unit. The original prices total €98.95. Refresh and verify that both sellers remain selected.
+4. Sign in at checkout or register using a demo email and a unique password of at least 12 characters. Simulate a decline first. The cart remains intact. Clear the decline option and confirm payment.
+5. Check the five keys, then reopen the receipt under Account → Order history. Sign out and try the same receipt URL with another account. The API should return 404.
+
+## Run all automated checks
+
+Install Google Chrome. Start from the root with a local database available. For an existing local cluster, replace the helper line with your own local environment setup. The browser scenarios run against a temporary Go HTTP server and the built frontend. No Vite server or existing demo account is required.
 
 ```powershell
+npm.cmd test
 npm.cmd run lint
 npm.cmd run build
-Invoke-RestMethod http://localhost:5173/api/health
-Invoke-RestMethod http://localhost:5173/api/products
-.\local-db.ps1
-Set-Location server
-go test ./...
-go vet ./...
-```
-
-Expect status ok and eight games on a fresh demo database. Go serves GET /api/home, /api/products?q=orbt and /api/products/night-circuit. Visit the homepage, open the spotlight and select the second seller. Search for orbt to find Orbit Breaker, then combine store filters and use Back. A missing game should show a recovery link.
-
-To test database behavior from the server directory after running the local helper, use the commands below. The test creates and drops its own local database, so the role needs CREATEDB. It checks repeat setup, promotion expiry, search, price ordering, unavailable offers and missing games.
-
-```powershell
-$env:TEST_ADMIN_URL = $env:DATABASE_URL
-go test -count=1 -v ./...
-```
-
-For the browser smoke test, start both servers with the sample database, install Chrome and run from the project root.
-
-```powershell
-npm.cmd install --prefix .dev playwright-core
-node.exe tests/storefront.mjs
-```
-
-## Decisions and limits
-
-- Go uses PostgreSQL views to select the lowest active seller price and its matching previous price. Scheduled banners, featured ranks and deals are database-driven. Original SVG covers are in public/art.
-- PostgreSQL pg_trgm handles typo search. Suggestions wait 240 ms and cancel stale requests. React Router keeps the query, filters, sort and page in the URL. Filtering and pagination run locally for eight games. Move them to SQL for a larger catalog.
-- Products use stable slugs. Each offer has a separate ID. The cart keeps up to 20 distinct offers with 1 to 5 units each in local storage and clears on logout or successful payment.
-- The demo initializer runs additive SQL and seeds in a transaction. The local role owns the cluster and is for development only.
-- The homepage ranks best sellers by purchased units and hides the section until the first paid demo order.
-- Accounts use Argon2id password hashes and 24-hour database sessions. The browser receives an HttpOnly cookie. The API stores only the token hash and checks the origin and JSON media type for POST requests. Login and registration share an in-memory throttle for this demo.
-- Checkout locks the selected offers and checks availability and prices. Each successful order stores the seller, offer ID, image, title, edition, platform, region, paid unit price and a unique non-redeemable key per unit. Migration 005 keeps existing purchases as unit one. An order and its items commit together. Retrying the same request ID for the same buyer returns the original receipt.
-- This is a local demonstration. Payment and keys are simulated. No real card data is needed. There is no email verification, password recovery, seller dashboard or cross-device cart. The production frontend build is separate from the API. Public deployment and GitHub publishing are pending.
-
-## Try a purchase
-
-1. Search for Night Circuit in the store. Select Nova Keys and add it twice from the card. Open the game, confirm Nova Keys is selected, then add Pixel Supply. In the cart, check both rows, change quantities and refresh. Four Nova Keys units and one Pixel Supply unit total EUR 98.95 with the original demo prices.
-2. Follow Sign in to checkout and create an account with a demo email and a unique password of at least 12 characters. Registration returns you to the cart.
-3. Select the decline option and simulate payment. The cart should remain available. Clear the option and confirm again.
-4. Check the quantity, seller and total on the confirmation page. Use Copy key on each purchased unit. Open Account, then Order history and reopen the receipt. The same keys should be visible. Sign out before testing another account.
-
-The API exposes POST /api/auth/register, /api/auth/login and /api/auth/logout, GET /api/auth/me, POST /api/cart/quote and /api/checkout, and GET /api/orders and /api/orders/{id}. A quote is public. Payment and order access require a valid session.
-
-## Full integration checks
-
-Start Vite, install the browser test dependency described above, then run from the project root. The test process creates temporary local databases and drops them after the run. The browser test redirects only its own API calls to an isolated Go test server. Keep TEST_ADMIN_URL local.
-
-```powershell
 .\local-db.ps1
 $env:TEST_ADMIN_URL = $env:DATABASE_URL
 $env:TEST_BROWSER = '1'
 Set-Location server
-go test -count=1 -v ./...
+go mod verify
 go vet ./...
+go test -count=1 -v ./...
 ```
 
-These checks cover account registration, duplicate emails, session refresh and expiry, cart persistence, separate sellers, quantity limits, one key per unit, copying via a simulated clipboard, declined and successful payments, concurrent retries, price changes, rollback and receipt ownership. The separate storefront smoke test uses the running API and checks search timing, Back navigation, filters and mobile layout.
+Check for skipped tests. Without `TEST_ADMIN_URL` database tests skip. Without `TEST_BROWSER=1` Chrome skips. The tests create and drop their own databases. The copy assertion uses a simulated clipboard. Run `node.exe tests/storefront.mjs` from the root for a separate, read-only smoke check of the running Vite storefront.
+
+## Architecture and decisions
+
+- **React, TypeScript, Vite and React Router** implement the browser UI under `src/`. Cart state contains offer IDs, quantities and a checkout request ID. It survives refresh and sign-in, and clears on logout or successful payment.
+- **Go, net/http and pgx** implement REST handlers under `server/cmd/api/`. The browser and API share an origin in production. One service keeps cookie handling and deployment simple.
+- **PostgreSQL** stores accounts, sessions, products, offers, promotions, orders and unit-level receipts. A product represents one edition, region and platform. SQL views select the cheapest active offer from active sellers and use that same offer's previous price for discounts. Money uses integer euro cents.
+- **Search** ranks exact, prefix, substring and trigram matches. The header cancels stale requests. Go filters and paginates the small result set in memory. Move this into SQL for a much larger catalog.
+- **Authentication** uses Argon2id hashes and 24-hour opaque sessions. Only a token hash is stored in PostgreSQL. Cookies are HttpOnly, SameSite=Lax and Secure on HTTPS. POST requests require matching Origin and JSON. Login and registration share an in-memory throttle.
+- **Checkout** locks the buyer and selected offers, validates prices, availability and quantities, and commits the order and keys together. Retrying the same request ID returns the same receipt. Each purchased unit stores a unique demo key and a snapshot of the seller and product. History is scoped to the signed-in buyer.
+
+| REST endpoint | Purpose |
+| --- | --- |
+| GET `/api/health`, `/api/home` | Database connectivity and homepage content |
+| GET `/api/products`, `/api/products/{slug}` | Bare search returns an array. With `page` or `pageSize` the response includes items, counts and filter options. Parameters include `q`, `platform`, `region`, `minCents`, `maxCents` and `sort=asc` or `desc`. Maximum page size is 48. |
+| POST `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` and GET `/api/auth/me` | Create, restore or revoke a session |
+| POST `/api/cart/quote`, `/api/checkout` | Public price review and authenticated simulated payment |
+| GET `/api/orders`, `/api/orders/{id}` | Private order history and key delivery |
+
+## GitHub and public deployment
+
+### Check the production build locally
+
+After initialization and `npm.cmd run build`, run the following from the root in a terminal with `DATABASE_URL` set. Visit `http://127.0.0.1:8081/games/night-circuit` and refresh. The same process serves React and the API.
+
+```powershell
+$env:APP_ORIGIN = 'http://127.0.0.1:8081'
+$env:PORT = '8081'
+Set-Location server
+go run ./cmd/api -web ../dist
+```
+
+### Publish the repository and demo
+
+1. Review the tracked conversation for public sharing, then create an empty GitHub repository. Set the intended remote with `git remote add origin https://github.com/OWNER/REPOSITORY.git` and run `git push -u origin main`. Replace OWNER and REPOSITORY with the actual names. If a remote already exists, confirm it with `git remote -v` first.
+2. Create a dedicated [Neon PostgreSQL database](https://neon.com/docs/connect/connect-from-any-app). Copy its direct connection string with TLS enabled into the hosting secret prompt. Keep development and hosted data separate.
+3. Connect the GitHub repository through [Render Blueprints](https://render.com/docs/blueprint-spec) using `render.yaml`. Set `DATABASE_URL` as a secret. The [Docker build](https://render.com/docs/docker) compiles React and Go, then runs the demo initializer and the non-root server. The service uses [Render's supplied URL](https://render.com/docs/environment-variables) for origin checks. Set `APP_ORIGIN` to the canonical HTTPS origin if using a custom domain.
+4. Verify `/api/health`, refresh a direct game link and complete the walkthrough in a private browser window. Check mobile layout, login, a declined payment, successful key delivery and account isolation. Confirm the repository is accessible to reviewers. Add the actual repository and demo URLs to the submission. [Free services can sleep after idle periods](https://render.com/docs/free), so check cold startup as well.
+
+## Demo data and limits
+
+The sample catalog has 12 listings across eight fictional titles, three platforms, two regions and three sellers. Four variants reuse the original artwork in `public/art/`. One seller price is tied and one low-priced inactive offer is intentionally excluded. The initial best-seller section includes a documented four-unit sample purchase under an inaccessible fixture identity in [sample_order.sql](db/seeds/sample_order.sql). Later purchases contribute to the same ranking.
+
+This demo supports EUR, English, up to 20 distinct cart offers and 1–5 units per offer. The later quantity requirement supersedes the initial one-unit assumption. No real payments, redeemable keys, inventory management, email verification, password recovery or cross-device cart synchronization are included. Docker and the hosted service require separate verification on a machine with Docker or on Render.
