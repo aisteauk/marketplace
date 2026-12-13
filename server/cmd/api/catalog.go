@@ -12,23 +12,28 @@ import (
 )
 
 type product struct {
-	Slug        string `json:"slug"`
-	Title       string `json:"title"`
-	Platform    string `json:"platform"`
-	Region      string `json:"region"`
-	Edition     string `json:"edition"`
-	Artwork     string `json:"artwork"`
-	Description string `json:"description"`
-	PriceCents  int    `json:"priceCents"`
-	Previous    *int   `json:"previousCents"`
+	Slug        string  `json:"slug"`
+	Title       string  `json:"title"`
+	Platform    string  `json:"platform"`
+	Region      string  `json:"region"`
+	Edition     string  `json:"edition"`
+	Artwork     string  `json:"artwork"`
+	Description string  `json:"description"`
+	PriceCents  int     `json:"priceCents"`
+	Previous    *int    `json:"previousCents"`
+	Offers      []offer `json:"offers,omitempty"`
 }
 type offer struct {
 	ID         int64  `json:"id"`
 	Seller     string `json:"seller"`
 	PriceCents int    `json:"priceCents"`
+	Previous   *int   `json:"previousCents"`
 }
 
-const columns = "slug,title,platform,region,edition,coalesce(artwork,''),coalesce(description,''),price_cents,previous_cents"
+const columns = "slug,title,platform,region,edition,coalesce(artwork,''),coalesce(description,''),price_cents,previous_cents," +
+	`(SELECT jsonb_agg(jsonb_build_object('id',a.id,'seller',a.seller,'priceCents',a.price_cents,
+ 'previousCents',a.previous_cents) ORDER BY a.price_cents,a.seller,a.id)
+ FROM available_offers a WHERE a.product_slug=catalog.slug)`
 
 func products(ctx context.Context, db *pgxpool.Pool, clause string, args ...any) ([]product, error) {
 	rows, err := db.Query(ctx, "SELECT "+columns+" FROM catalog "+clause, args...)
@@ -77,7 +82,7 @@ func home(ctx context.Context, db *pgxpool.Pool) (any, error) {
 }
 
 func detail(ctx context.Context, db *pgxpool.Pool, slug string) (any, error) {
-	rows, err := db.Query(ctx, `SELECT slug,title,platform,region,edition,coalesce(artwork,''),coalesce(description,''),0,NULL::integer
+	rows, err := db.Query(ctx, `SELECT slug,title,platform,region,edition,coalesce(artwork,''),coalesce(description,''),0,NULL::integer,NULL::jsonb
  FROM products WHERE active AND slug=$1`, slug)
 	if err != nil {
 		return nil, err
@@ -86,7 +91,7 @@ func detail(ctx context.Context, db *pgxpool.Pool, slug string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err = db.Query(ctx, "SELECT id,seller,price_cents FROM available_offers WHERE product_slug=$1 ORDER BY price_cents,seller,id", slug)
+	rows, err = db.Query(ctx, "SELECT id,seller,price_cents,previous_cents FROM available_offers WHERE product_slug=$1 ORDER BY price_cents,seller,id", slug)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 
+export type Offer = { id: number; seller: string; priceCents: number; previousCents: number | null }
+
 export type Product = {
+  offers: Offer[]
   slug: string
   title: string
   description: string
@@ -20,8 +23,8 @@ export type HomeData = {
 }
 
 export type Details = {
-  product: Product
-  offers: { id: number; seller: string; priceCents: number }[]
+  product: Omit<Product, "offers">
+  offers: Offer[]
 }
 
 const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' })

@@ -41,20 +41,27 @@ func TestCheckout(t *testing.T) {
 	}
 	call("checkout", "{}", 401)
 	call("orders", "", 401)
-	call("cart/quote", `{"ids":[1,1]}`, 400)
+	call("cart/quote", `{"ids":[1,1],"quantities":[1,1]}`, 400)
 	session = call("auth/register", `{"email":"test@example.com","password":"testing-only-123"}`, 200).Result().Cookies()[0]
 	var id int64
 	if err := db.QueryRow(ctx, "SELECT id FROM offers WHERE product_slug='orbit-breaker' AND price_cents=1499").Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	quote := call("cart/quote", fmt.Sprintf(`{"ids":[%d]}`, id), 200)
-	if !strings.Contains(quote.Body.String(), `"totalCents":1499`) {
+	quote := call("cart/quote", fmt.Sprintf(`{"ids":[%d],"quantities":[5]}`, id), 200)
+	if !strings.Contains(quote.Body.String(), `"totalCents":7495`) {
 		t.Fatal("quote mismatch")
 	}
-	payload := fmt.Sprintf(`{"ids":[%d],"prices":[1499],"requestId":"b50bea9d-cd35-4f91-bb26-2e86960be396","decline":false}`, id)
+	payload := fmt.Sprintf(`{"ids":[%d],"quantities":[5],"prices":[1499],"requestId":"b50bea9d-cd35-4f91-bb26-2e86960be396","decline":false}`, id)
+	for _, bad := range []string{"0", "-1", "6", "1.5", "null"} {
+		call("checkout", strings.Replace(payload, "[5]", "["+bad+"]", 1), 400)
+		call("cart/quote", fmt.Sprintf(`{"ids":[%d],"quantities":[%s]}`, id, bad), 400)
+	}
+	sql("UPDATE offers SET active=false")
+	call("checkout", payload, 409)
+	sql("UPDATE offers SET active=true")
 	call("checkout", strings.Replace(payload, "1499", "1", 1), 409)
 	call("checkout", strings.Replace(payload, "false", "true", 1), 402)
-	sql("ALTER TABLE order_items ADD CONSTRAINT force_failure CHECK (price_cents < 1)")
+	sql("ALTER TABLE order_items ADD CONSTRAINT force_failure CHECK (unit_number < 3)")
 	call("checkout", payload, 503)
 	sql("ALTER TABLE order_items DROP CONSTRAINT force_failure")
 	if strings.TrimSpace(call("orders", "", 200).Body.String()) != "[]" {
@@ -83,6 +90,10 @@ func TestCheckout(t *testing.T) {
 	}
 	path := fmt.Sprintf("orders/%d", result.ID)
 	receipt := call(path, "", 200).Body.String()
+	if strings.Count(receipt, "DEMO-") != 5 || !strings.Contains(receipt, `"quantity":5`) || !strings.Contains(receipt, `"totalCents":7495`) {
+		t.Fatal("incorrect quantity or keys")
+	}
+	call("checkout", strings.Replace(payload, "[5]", "[3]", 1), 409)
 	if !strings.Contains(receipt, "DEMO-") || !strings.Contains(receipt, "Nova Keys") {
 		t.Fatal("wrong receipt")
 	}

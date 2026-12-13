@@ -42,12 +42,12 @@ function Header({ session, count }: { session: Session; count: number }) {
       {open && query && <Suggestions query={query} />}
     </form>
     <span className="currency"><Globe size={17}/> EUR</span>
-    <Link to="/cart" className="cart-link" aria-label={'Cart, ' + count + ' items'}><ShoppingCart size={19} />{count}</Link>
+    <Link to="/cart" className="cart-link" aria-label={'Cart, ' + count + ' items'}><ShoppingCart size={19} /><b aria-live="polite">{count}</b></Link>
     <Link to="/account">{session.user ? 'Account' : 'Sign in'}</Link>
   </div></header>
 }
 
-function Home() {
+function Home({ cart }: { cart: CartState }) {
   const { data, ...status } = useApi<HomeData>('/api/home')
   if (!data) return <Status {...status} />
   const game = data.banner?.product
@@ -63,15 +63,15 @@ function Home() {
     </section>}
     {data.featured.length > 0 && <section>
       <div className="row"><h2><Gamepad2 /> Featured games</h2><Link to="/store">View all <ChevronRight size={16}/></Link></div>
-      <Grid games={data.featured} />
+      <Grid cart={cart} games={data.featured} />
     </section>}
     {!!data.best?.length && <section>
       <h2><Sparkles /> Best sellers</h2>
-      <Grid games={data.best} />
+      <Grid cart={cart} games={data.best} />
     </section>}
     {data.deals.length > 0 && <section>
       <h2><BadgePercent /> Current deals</h2>
-      <Grid games={data.deals} />
+      <Grid cart={cart} games={data.deals} />
     </section>}
     {!game && !data.featured.length && !data.deals.length && <Link to="/store">Browse all games</Link>}
   </>
@@ -81,10 +81,11 @@ function Game({ cart }: { cart: CartState }) {
   const navigate = useNavigate()
   const { slug } = useParams()
   const { data, ...status } = useApi<Details>('/api/products/' + encodeURIComponent(slug ?? ''))
-  const [selected, select] = useState<number>()
+  const [params, setParams] = useSearchParams()
+  const selected = Number(params.get('offer'))
   if (!data) return <Status {...status} />
   const { product, offers } = data
-  const choice = offers.find(offer => offer.id === selected) ?? offers[0]
+  const choice = offers.find(offer => offer.id === selected) ?? (params.has('offer') ? undefined : offers[0])
   return <>
     <Link to="/store">← Browse games</Link>
     <section className="details">
@@ -95,13 +96,14 @@ function Game({ cart }: { cart: CartState }) {
         <p>{product.description}</p>
         <h2>Seller offers</h2>
         {!offers.length && <p>No offers available yet.</p>}
+        {!choice && offers.length > 0 && <p role="alert">That offer is unavailable. Select another seller.</p>}
         {offers.map(offer => <label key={offer.id}>
-          <input type="radio" name="seller" checked={offer.id === choice?.id} onChange={() => select(offer.id)} />
+          <input type="radio" name="seller" checked={offer.id === choice?.id} onChange={() => setParams({ offer: String(offer.id) }, { replace: true })} />
           {offer.seller} <strong>{price(offer.priceCents)}</strong>
         </label>)}
-        {choice && <button className="cta" disabled={cart.ids.length >= 20 && !cart.ids.includes(choice.id)}
+        {choice && <button className="cta" disabled={cart.full(choice.id)}
           onClick={() => { cart.add(choice.id); navigate('/cart') }}>
-          {cart.ids.includes(choice.id) ? 'View cart' : cart.ids.length >= 20 ? 'Cart full' : 'Add to cart'}
+          {cart.quantity(choice.id) >= 5 ? 'Limit reached' : cart.full(choice.id) ? 'Cart full' : 'Add to cart'}
         </button>}
         {choice && <p className="summary" aria-live="polite"><CheckCircle2 size={17}/> Selected {choice.seller} · {price(choice.priceCents)}</p>}
       </div>
@@ -115,15 +117,15 @@ function Layout() {
   const { pathname, key } = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   return <>
-    <Header count={cart.ids.length} key={key} session={session} />
+    <Header count={cart.count} key={key} session={session} />
     <main className="wrap">
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/store" element={<Store />} />
+        <Route path="/" element={<Home cart={cart} />} />
+        <Route path="/store" element={<Store cart={cart} />} />
         <Route path="/games/:slug" element={<Game cart={cart} key={pathname} />} />
         <Route path="/account" element={<Account clear={cart.clear} key="account" session={session} register={false} />} />
         <Route path="/register" element={<Account clear={cart.clear} key="register" session={session} register />} />
-        <Route path="/cart" element={<Cart key={cart.ids.join(',')} session={session} cart={cart} />} />
+        <Route path="/cart" element={<Cart key={cart.entries.map(entry => entry.id).join(',')} session={session} cart={cart} />} />
         <Route path="/orders/:id?" element={<Orders />} />
         <Route path="*" element={<Status error={404} />} />
       </Routes>

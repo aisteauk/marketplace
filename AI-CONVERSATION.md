@@ -371,3 +371,44 @@ Chrome and database tests covered refresh, declined payments, changed prices, si
 The [README](./README.md) includes a purchase walkthrough and test commands. I updated the [conversation record](./AI-CONVERSATION.md) and committed the changes locally.
 
 **GitHub publishing and public deployment are still pending.** No Git remote is configured. Payments and keys are simulated.
+
+## User
+
+Use the submitted reference page as inspiration for the layout, colors, typography, spacing and shopping experience.
+Implement and improve the following functionality:
+Allow users to add a specific seller offer directly to the shopping cart from the product listing and product details pages.
+Preserve the selected seller, offer ID and product information throughout the purchasing process.
+Allow users to remove products and change quantities in the shopping cart, with a minimum of 1 and a maximum of 5 units per offer.
+Merge duplicate additions of the same offer while keeping offers from different sellers separate.
+Automatically update the cart item count, order total when quantities change.
+Display product images, titles, platforms, regions, seller names, unit prices and quantities in the cart.
+Validate prices, quantities and offer availability on the backend before processing orders.
+Prevent duplicate purchases and deliver a unique demo digital key for each purchased unit.
+Display an order confirmation page with purchased products, payment details and copyable digital keys.
+Maintain responsive layouts for desktop and mobile devices.
+
+## Assistant | Progress update
+
+I’ll trace how the current cart, checkout, and receipts handle seller offers, then update them together so quantities, prices, and keys stay consistent. I’ll also revisit the reference storefront and test the changes on desktop and mobile.
+
+## Assistant | Progress update
+
+The backend now checks quantities from 1 to 5 and stores a separate key for each unit. Tests passed for invalid quantities, unavailable offers, changed prices, duplicate submissions, and rollback after a partial key insert. I’ll now add seller selection to the cards and quantity controls to the cart.
+
+## Assistant | Progress update
+
+The listing cards now let you choose a seller and add the offer without leaving the page. The cart count tracks units, and the receipt groups copyable keys by seller. I’ll apply the tested migration locally and check the new layouts with both one and multiple sellers.
+
+## Assistant | Progress update
+
+Chrome verified a mixed order of four Nova Keys units and one Pixel Supply unit. The total was €98.95, and all five distinct keys matched after refresh and reopening the receipt. I spotted one more handoff to improve: opening a product from a card should keep the seller you selected there.
+
+## Assistant | Response
+
+**[Try the updated store](http://localhost:5173/store?q=night).** Choose a seller on a listing card or product page. Adding the same offer again increases its quantity up to five. Different sellers stay on separate lines, and the cart count and total update automatically.
+
+I refreshed the desktop and mobile layouts with a violet palette, clearer pricing, and a separate order summary. Checkout rechecks prices, quantities, and availability. Retrying the same payment returns the original order. The confirmation page shows payment details and one copyable demo key per unit.
+
+**Verified** in Chrome with a five-unit, two-seller order totaling €98.95. All five keys were unique and matched after refresh. The copy test used a simulated clipboard. Go tests, Go vet, lint, and the production build passed.
+
+The changes are committed locally. Payments and keys remain simulated.

@@ -1,12 +1,16 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+
 :root {
-  font: 16px/1.5 system-ui, sans-serif;
+  font: 16px/1.5 'Inter Variable', system-ui, sans-serif;
   color: #f6f7ff;
-  background: #0c0e18;
+  background: #160e30;
   color-scheme: dark;
-  --mint: #61f5d6;
-  --line: #2a2e40;
-  --panel: #181c2b;
-  --muted: #acb3c9;
+  --mint: #6cf6d6;
+  --gold: #ffda44;
+  --line: #463666;
+  --panel: #271b49;
+  --muted: #c9bfdf;
 }
 * { box-sizing: border-box; }
 body, h1, h2, h3, p { margin: 0; }
@@ -22,3 +26,6 @@ h2 { font-size:clamp(1.2rem,3vw,1.55rem); letter-spacing:-.03em; }
 h3 { font-size:1.15rem; letter-spacing:-.02em; }
 button, select, .filters input { padding: .65rem .9rem; border: 1px solid var(--line); background:var(--panel); border-radius:9px; }
 button:hover, button[aria-current] { color: var(--mint); border-color:currentColor; }
+h1, h2, h3, .brand, .cost strong, .row strong { font-family: 'Space Grotesk Variable', sans-serif; font-weight:700; }
+body { background:linear-gradient(180deg, #321366, transparent 620px); min-height:100vh; }
+button:disabled { opacity:.64; cursor:not-allowed; }

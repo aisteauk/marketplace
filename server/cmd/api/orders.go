@@ -19,14 +19,16 @@ import (
 )
 
 type line struct {
-	ID       int64  `json:"id"`
-	Title    string `json:"title"`
-	Edition  string `json:"edition"`
-	Platform string `json:"platform"`
-	Region   string `json:"region"`
-	Seller   string `json:"seller"`
-	Price    int64  `json:"priceCents"`
-	Key      string `json:"key,omitempty"`
+	ID       int64    `json:"id"`
+	Title    string   `json:"title"`
+	Edition  string   `json:"edition"`
+	Platform string   `json:"platform"`
+	Region   string   `json:"region"`
+	Seller   string   `json:"seller"`
+	Price    int64    `json:"priceCents"`
+	Artwork  string   `json:"artwork"`
+	Quantity int      `json:"quantity"`
+	Keys     []string `json:"keys,omitempty"`
 }
 type order struct {
 	ID    int64     `json:"id"`
@@ -34,7 +36,8 @@ type order struct {
 	Paid  time.Time `json:"paidAt"`
 }
 type cart struct {
-	IDs []int64 `json:"ids"`
+	IDs        []int64 `json:"ids"`
+	Quantities []int   `json:"quantities"`
 }
 type checkout struct {
 	cart
@@ -44,12 +47,12 @@ type checkout struct {
 }
 
 func (c cart) valid() bool {
-	if len(c.IDs) < 1 || len(c.IDs) > 20 {
+	if len(c.IDs) < 1 || len(c.IDs) > 20 || len(c.IDs) != len(c.Quantities) {
 		return false
 	}
 	seen := map[int64]bool{}
-	for _, id := range c.IDs {
-		if id < 1 || seen[id] {
+	for i, id := range c.IDs {
+		if id < 1 || seen[id] || c.Quantities[i] < 1 || c.Quantities[i] > 5 {
 			return false
 		}
 		seen[id] = true
@@ -57,7 +60,21 @@ func (c cart) valid() bool {
 	return true
 }
 
-const lineQuery = `SELECT o.id,p.title,p.edition,p.platform,p.region,s.name,o.price_cents,''::text
+// Match quantities by offer ID even if the query returns rows in a different order.
+func (c cart) total(items []line) int64 {
+	quantities := make(map[int64]int, len(c.IDs))
+	for i, id := range c.IDs {
+		quantities[id] = c.Quantities[i]
+	}
+	var sum int64
+	for i := range items {
+		items[i].Quantity = quantities[items[i].ID]
+		sum += int64(items[i].Quantity) * items[i].Price
+	}
+	return sum
+}
+
+const lineQuery = `SELECT o.id,p.title,p.edition,p.platform,p.region,s.name,o.price_cents,coalesce(p.artwork,''),0,NULL::text[]
  FROM offers o JOIN products p ON p.slug=o.product_slug
  JOIN sellers s ON s.id=o.seller_id
  WHERE o.id=ANY($1) AND p.active AND o.active AND s.active
@@ -80,10 +97,7 @@ func quote(db *pgxpool.Pool) http.HandlerFunc {
 			fail(w, 503, "Unable to load prices.")
 			return
 		}
-		var total int64
-		for _, item := range items {
-			total += item.Price
-		}
+		total := c.total(items)
 		respond(w, 200, map[string]any{"items": items, "totalCents": total})
 	}
 }
@@ -127,12 +141,12 @@ func purchase(ctx context.Context, db *pgxpool.Pool, u user, in checkout) (int64
 		for i, key := range in.IDs {
 			reviewed[key] = in.Prices[i]
 		}
-		var total int64
+		total := in.total(items)
 		for _, item := range items {
 			if item.Price != reviewed[item.ID] {
 				return changed
 			}
-			total += item.Price
+
 		}
 		if in.Decline {
 			return declined
@@ -143,13 +157,15 @@ func purchase(ctx context.Context, db *pgxpool.Pool, u user, in checkout) (int64
 			return err
 		}
 		for _, item := range items {
-			var code [12]byte
-			rand.Read(code[:])
-			key := "DEMO-" + strings.ToUpper(hex.EncodeToString(code[:]))
-			_, err = tx.Exec(ctx, `INSERT INTO order_items(order_id,offer_id,title,edition,platform,region,seller,price_cents,demo_key)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, id, item.ID, item.Title, item.Edition, item.Platform, item.Region, item.Seller, item.Price, key)
-			if err != nil {
-				return err
+			for unit := 1; unit <= item.Quantity; unit++ {
+				var code [12]byte
+				rand.Read(code[:])
+				key := "DEMO-" + strings.ToUpper(hex.EncodeToString(code[:]))
+				_, err = tx.Exec(ctx, `INSERT INTO order_items(order_id,offer_id,title,edition,platform,region,seller,price_cents,demo_key,unit_number,artwork)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, id, item.ID, item.Title, item.Edition, item.Platform, item.Region, item.Seller, item.Price, key, unit, item.Artwork)
+				if err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -209,8 +225,8 @@ func registerOrders(mux *http.ServeMux, db *pgxpool.Pool) {
 			fail(w, 503, "Orders unavailable.")
 			return
 		}
-		rows, err := db.Query(r.Context(), `SELECT offer_id,title,edition,platform,region,seller,price_cents,demo_key
- FROM order_items WHERE order_id=$1 ORDER BY offer_id`, id)
+		rows, err := db.Query(r.Context(), `SELECT offer_id,title,edition,platform,region,seller,price_cents,artwork,count(*),array_agg(demo_key ORDER BY unit_number)
+ FROM order_items WHERE order_id=$1 GROUP BY offer_id,title,edition,platform,region,seller,price_cents,artwork ORDER BY offer_id`, id)
 		if err != nil {
 			fail(w, 503, "Order unavailable.")
 			return
