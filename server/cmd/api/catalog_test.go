@@ -1,0 +1,110 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Only run against a local cluster with permission to create a disposable database.
+func TestStorefront(t *testing.T) {
+	url := os.Getenv("TEST_ADMIN_URL")
+	if url == "" {
+		t.Skip("set TEST_ADMIN_URL for PostgreSQL integration tests")
+	}
+	t.Chdir("../..")
+	ctx := context.Background()
+	admin, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	cfg := admin.Config()
+	if cfg.ConnConfig.Host != "127.0.0.1" {
+		t.Fatal("requires local PostgreSQL")
+	}
+	name := fmt.Sprintf("store_test_%d", time.Now().UnixNano())
+	if _, err = admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, err := admin.Exec(ctx, "DROP DATABASE "+name); err != nil {
+			t.Error(err)
+		}
+	}()
+	cfg.ConnConfig.Database = name
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for i := 0; i < 2; i++ {
+		if err := setup(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	handler := routes(db)
+	get := func(path string, status int, out any) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != status {
+			t.Fatalf("%s returned %d %s", path, w.Code, w.Body)
+		}
+		if out != nil {
+			if err := json.Unmarshal(w.Body.Bytes(), out); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := db.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("UPDATE promotions SET starts_at=now()-interval '1 day',ends_at=now()+interval '1 day'")
+	var page struct {
+		Banner          *struct{ Product product }
+		Featured, Deals []product
+	}
+	get("/api/home", 200, &page)
+	if page.Banner == nil || page.Banner.Product.Slug != "night-circuit" || len(page.Featured) != 4 || len(page.Deals) != 4 {
+		t.Fatal("unexpected homepage")
+	}
+	exec("UPDATE promotions SET ends_at=now()")
+	get("/api/home", 200, &page)
+	if page.Banner != nil {
+		t.Fatal("expired promotion visible")
+	}
+
+	var results []product
+	for _, query := range []string{"orbit+breaker", "orb", "orbt"} {
+		get("/api/products?q="+query, 200, &results)
+		if len(results) == 0 || results[0].Slug != "orbit-breaker" {
+			t.Errorf("search failed for %s", query)
+		}
+	}
+	get("/api/products?q=zzzzz", 200, &results)
+	if results == nil || len(results) != 0 {
+		t.Fatal("expected empty array")
+	}
+	var detail struct{ Offers []offer }
+	get("/api/products/ember-valley", 200, &detail)
+	if len(detail.Offers) != 2 || detail.Offers[0].PriceCents != 799 {
+		t.Fatal("unexpected offers")
+	}
+	exec("UPDATE offers SET active=false WHERE product_slug='ember-valley'")
+	get("/api/products/ember-valley", 200, &detail)
+	if detail.Offers == nil || len(detail.Offers) != 0 {
+		t.Fatal("expected empty offers")
+	}
+	get("/api/products/unknown", 404, nil)
+}

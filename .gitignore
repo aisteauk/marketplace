@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local development tools and secrets
+.dev/
+.env
+.env.*
+!.env.example
+server/*.exe
