@@ -356,14 +356,18 @@ The mobile browser test completed a purchase from the second seller, including a
 
 The full suite now passes without lint warnings. The running app quoted €19.99 for *Night Circuit* from Nova Keys and rejected anonymous checkout. I’ll update the README and conversation record, then commit the purchase workflow locally.
 
+## Assistant | Progress update
+
+The working tree is clean. I’ll make one more check from a fresh local clone to catch missing tracked files or dependencies that the existing workspace might hide.
+
 ## Assistant | Response
 
 **The local storefront passed verification, and the full simulated purchase flow is now working.** [Open VoltKey](http://localhost:5173) to try it.
 
 I added registration, sign-in, a persistent cart, simulated payment, demo keys, and private order history. Best sellers appear after the first successful demo purchase.
 
-**Verified** in Chrome and disposable PostgreSQL databases, including refresh, declined payments, changed prices, simultaneous retries, rollback, and privacy between buyers. The production build, lint, Go tests, and Go vet passed.
+Chrome and database tests covered refresh, declined payments, changed prices, simultaneous retries, rollback, and privacy between buyers. A fresh local clone also passed dependency installation, lint, the production build, Go tests, and Go vet using the existing Go and PostgreSQL installation. Browser tests ran in the original workspace.
 
 The [README](./README.md) includes a purchase walkthrough and test commands. I updated the [conversation record](./AI-CONVERSATION.md) and committed the changes locally.
 
-**Still pending** are a clean-checkout installation test, GitHub publishing, and public deployment. No Git remote is configured. Payments and keys are simulated.
+**GitHub publishing and public deployment are still pending.** No Git remote is configured. Payments and keys are simulated.
