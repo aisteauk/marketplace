@@ -536,3 +536,21 @@ Added all six sort options, a Store dropdown in the header, and collapsible filt
 Popularity uses purchased units. Highest discount uses the percentage reduction on the cheapest active offer. I added operating-system data for the fictional listings in PostgreSQL and kept the existing React and Go architecture.
 
 **All checks passed** — 3 frontend unit tests, 7 Go tests including 2 Chrome scenarios, lint, Go vet, the production build, and the live storefront check. Vite PID 14616 stayed running. Changes are committed locally.
+
+## User
+
+there shouln't be an option to write min price range higher than a max
+
+## Assistant | Progress update
+
+I’ll update both price fields so they prevent an inverted range, then test typing, pasting, and equal prices.
+
+## Assistant | Progress update
+
+The new checks passed for typed and pasted prices, equal bounds, and a maximum of zero. I also verified that you can still type a multi-digit maximum like 20 when the minimum is 15.
+
+## Assistant | Response
+
+The [store](http://localhost:5173/store) now blocks a minimum above the maximum and shows an inline message. Equal prices are allowed. If you enter a maximum below the minimum, it reverts when you leave the field.
+
+All tests passed, including the live storefront check.

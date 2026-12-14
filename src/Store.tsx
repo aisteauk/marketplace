@@ -33,6 +33,8 @@ function chipLabel(key: string, value: string) {
 export function Store({ cart }: { cart: CartState }) {
   const [params, setParams] = useSearchParams()
   const [expanded, setExpanded] = useState(false)
+  const [maxDraft, setMaxDraft] = useState<string>()
+  const [priceHint, setPriceHint] = useState('')
   const q = params.get('q') ?? ''
   const search = catalogQuery(params)
   search.set('page', params.get('page') ?? '1')
@@ -51,6 +53,27 @@ export function Store({ cart }: { cart: CartState }) {
     else next.delete(key)
     if (key !== 'page') next.delete('page')
     setParams(next)
+  }
+
+  function changePrice(key: string, raw: string) {
+    const normalized = raw.replace(',', '.')
+    const value = normalized === '.' ? '0.' : normalized
+    if (!/^\d{0,8}(\.\d{0,2})?$/.test(value)) return
+    const min = key === 'min' ? value : params.get('min')
+    const max = key === 'max' ? value : params.get('max')
+    if (min && max && Number(min) > Number(max)) {
+      // Allow the first digit of a larger maximum, e.g. typing 20 after a minimum of 15.
+      if (key === 'max') setMaxDraft(value)
+      setPriceHint('Minimum price cannot exceed maximum price.')
+      return
+    }
+    resetPriceEdit()
+    update(key, value)
+  }
+
+  function resetPriceEdit() {
+    setMaxDraft(undefined)
+    setPriceHint('')
   }
 
   function clear() {
@@ -80,13 +103,14 @@ export function Store({ cart }: { cart: CartState }) {
             <div className="bounds">
               {['min', 'max'].map(key => <label key={key}>
                 <span>{key === 'min' ? 'Min' : 'Max'} (€)</span>
-                <input inputMode="decimal" aria-label={key + ' price'} value={params.get(key) ?? ''} placeholder="0.00"
-                  onChange={event => {
-                    const value = event.target.value.replace(',', '.')
-                    if (/^\d{0,8}(\.\d{0,2})?$/.test(value)) update(key, value)
-                  }} />
+                <input inputMode="decimal" aria-label={key + ' price'} placeholder="0.00"
+                  value={key === 'max' && maxDraft !== undefined ? maxDraft : params.get(key) ?? ''}
+                  aria-describedby={priceHint ? 'price-hint' : undefined}
+                  onBlur={resetPriceEdit}
+                  onChange={event => changePrice(key, event.target.value)} />
               </label>)}
             </div>
+            {priceHint && <p id="price-hint" role="alert">{priceHint}</p>}
           </details>
           {categories.map(([key, label, list]) => <details key={key} open>
             <summary>{label} <ChevronDown size={16}/></summary>
