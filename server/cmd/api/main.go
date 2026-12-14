@@ -73,6 +73,7 @@ func setup(ctx context.Context, db *pgxpool.Pool) error {
 			"../db/migrations/003_accounts.sql", "../db/migrations/004_orders.sql",
 			"../db/migrations/005_units.sql", "../db/seeds/demo.sql",
 			"../db/seeds/storefront.sql", "../db/seeds/variants.sql", "../db/seeds/sample_order.sql",
+			"../db/migrations/006_product_systems.sql",
 		} {
 			tag, err := tx.Exec(ctx, "INSERT INTO applied_scripts(name) VALUES($1) ON CONFLICT DO NOTHING", path)
 			if err != nil {

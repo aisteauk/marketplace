@@ -16,16 +16,18 @@ import (
 )
 
 type product struct {
-	Slug        string  `json:"slug"`
-	Title       string  `json:"title"`
-	Platform    string  `json:"platform"`
-	Region      string  `json:"region"`
-	Edition     string  `json:"edition"`
-	Artwork     string  `json:"artwork"`
-	Description string  `json:"description"`
-	PriceCents  int     `json:"priceCents"`
-	Previous    *int    `json:"previousCents"`
-	Offers      []offer `json:"offers,omitempty"`
+	Slug        string   `json:"slug"`
+	Title       string   `json:"title"`
+	Platform    string   `json:"platform"`
+	Region      string   `json:"region"`
+	Edition     string   `json:"edition"`
+	Artwork     string   `json:"artwork"`
+	Description string   `json:"description"`
+	PriceCents  int      `json:"priceCents"`
+	Previous    *int     `json:"previousCents"`
+	Systems     []string `json:"operatingSystems"`
+	Sold        int64    `json:"-"`
+	Offers      []offer  `json:"offers,omitempty"`
 }
 type offer struct {
 	ID         int64  `json:"id"`
@@ -34,13 +36,13 @@ type offer struct {
 	Previous   *int   `json:"previousCents"`
 }
 
-const columns = "slug,title,platform,region,edition,coalesce(artwork,''),coalesce(description,''),price_cents,previous_cents," +
+const columns = "slug,title,platform,region,edition,coalesce(artwork,''),coalesce(description,''),price_cents,previous_cents,operating_systems,units_sold," +
 	`(SELECT jsonb_agg(jsonb_build_object('id',a.id,'seller',a.seller,'priceCents',a.price_cents,
  'previousCents',a.previous_cents) ORDER BY a.price_cents,a.seller,a.id)
  FROM available_offers a WHERE a.product_slug=catalog.slug)`
 
 func products(ctx context.Context, db *pgxpool.Pool, clause string, args ...any) ([]product, error) {
-	rows, err := db.Query(ctx, "SELECT "+columns+" FROM catalog "+clause, args...)
+	rows, err := db.Query(ctx, "SELECT "+columns+" FROM storefront AS catalog "+clause, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -75,10 +77,7 @@ func home(ctx context.Context, db *pgxpool.Pool) (any, error) {
 			banner = map[string]any{"label": promos[0]["label"], "product": items[0]}
 		}
 	}
-	best, err := products(ctx, db, `JOIN (
- SELECT o.product_slug, count(*) AS sold FROM order_items i JOIN offers o ON o.id=i.offer_id
- GROUP BY o.product_slug
-) sales ON sales.product_slug=catalog.slug ORDER BY sold DESC,slug LIMIT 4`)
+	best, err := products(ctx, db, "WHERE units_sold>0 ORDER BY units_sold DESC,slug LIMIT 4")
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +85,7 @@ func home(ctx context.Context, db *pgxpool.Pool) (any, error) {
 }
 
 func detail(ctx context.Context, db *pgxpool.Pool, slug string) (any, error) {
-	rows, err := db.Query(ctx, `SELECT slug,title,platform,region,edition,coalesce(artwork,''),coalesce(description,''),0,NULL::integer,NULL::jsonb
+	rows, err := db.Query(ctx, `SELECT slug,title,platform,region,edition,coalesce(artwork,''),coalesce(description,''),0,NULL::integer,operating_systems,0::bigint,NULL::jsonb
  FROM products WHERE active AND slug=$1`, slug)
 	if err != nil {
 		return nil, err
@@ -160,6 +159,26 @@ func catalogHandler(load func(context.Context, *http.Request) (any, error)) http
 
 var errFilters = errors.New("Invalid filter, page or sort order.")
 
+func discount(p product) float64 {
+	if p.Previous == nil || *p.Previous <= p.PriceCents {
+		return 0
+	}
+	return float64(*p.Previous-p.PriceCents) / float64(*p.Previous)
+}
+
+// Repeated values are alternatives within one filter.
+func matchesAny(selected []string, values ...string) bool {
+	if len(selected) == 0 {
+		return true
+	}
+	for _, v := range values {
+		if slices.Contains(selected, v) {
+			return true
+		}
+	}
+	return false
+}
+
 // Keep the lightweight array response for the existing header suggestions.
 // The store requests a page with counts and filter options for the current search.
 func filterCatalog(items []product, query url.Values) (any, error) {
@@ -179,9 +198,12 @@ func filterCatalog(items []product, query url.Values) (any, error) {
 	if low < 0 || high < low || page < 1 || size < 1 || size > 48 {
 		return nil, errFilters
 	}
-	platforms, regions := []string{}, []string{}
+	platforms, regions, systems := []string{}, []string{}, []string{}
 	matches := make([]product, 0, len(items))
-	platform, region := query.Get("platform"), query.Get("region")
+	sale := query.Get("discounted")
+	if sale != "" && sale != "true" && sale != "false" {
+		return nil, errFilters
+	}
 	for _, item := range items {
 		if !slices.Contains(platforms, item.Platform) {
 			platforms = append(platforms, item.Platform)
@@ -189,11 +211,30 @@ func filterCatalog(items []product, query url.Values) (any, error) {
 		if !slices.Contains(regions, item.Region) {
 			regions = append(regions, item.Region)
 		}
-		if (platform == "" || item.Platform == platform) && (region == "" || item.Region == region) && item.PriceCents >= low && item.PriceCents <= high {
+		for _, system := range item.Systems {
+			if !slices.Contains(systems, system) {
+				systems = append(systems, system)
+			}
+		}
+		if matchesAny(query["platform"], item.Platform) && matchesAny(query["region"], item.Region) &&
+			matchesAny(query["os"], item.Systems...) && (sale != "true" || discount(item) > 0) &&
+			item.PriceCents >= low && item.PriceCents <= high {
 			matches = append(matches, item)
 		}
 	}
 	switch order := query.Get("sort"); order {
+	case "popular":
+		sort.SliceStable(matches, func(i, j int) bool { return matches[i].Sold > matches[j].Sold })
+	case "discount":
+		sort.SliceStable(matches, func(i, j int) bool { return discount(matches[i]) > discount(matches[j]) })
+	case "az", "za":
+		sort.SliceStable(matches, func(i, j int) bool {
+			a, b := strings.ToLower(matches[i].Title), strings.ToLower(matches[j].Title)
+			if order == "za" {
+				return a > b
+			}
+			return a < b
+		})
 	case "asc", "desc":
 		sort.SliceStable(matches, func(i, j int) bool {
 			if order == "desc" {
@@ -208,9 +249,12 @@ func filterCatalog(items []product, query url.Values) (any, error) {
 	if !query.Has("page") && !query.Has("pageSize") {
 		return matches, nil
 	}
+	slices.Sort(platforms)
+	slices.Sort(regions)
+	slices.Sort(systems)
 	count := len(matches)
 	pages := (count + size - 1) / size
 	page = min(page, max(1, pages))
 	start := (page - 1) * size
-	return map[string]any{"items": matches[start:min(start+size, count)], "count": count, "pages": pages, "page": page, "platforms": platforms, "regions": regions}, nil
+	return map[string]any{"items": matches[start:min(start+size, count)], "count": count, "pages": pages, "page": page, "platforms": platforms, "regions": regions, "operatingSystems": systems}, nil
 }

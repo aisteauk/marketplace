@@ -103,6 +103,21 @@ func TestStorefront(t *testing.T) {
 	if filtered.Count != 2 || len(filtered.Items) != 2 || filtered.Items[1].Slug != "sunken-echoes" || filtered.Items[0].Slug != "ember-valley-steam" || len(filtered.Items[0].Offers) != 2 {
 		t.Fatal("price boundary, inactive offer or variant mismatch")
 	}
+	get("/api/products?region=Europe&region=Global&platform=Steam&platform=Xbox&os=Linux&os=macOS&discounted=true&sort=discount", 200, &results)
+	if len(results) != 2 || results[0].Slug != "sunken-echoes" || results[1].Slug != "skyward-isles" {
+		t.Fatalf("combined filters: %v", results)
+	}
+	get("/api/products?q=ember&os=macOS&platform=Steam", 200, &results)
+	if len(results) != 1 || results[0].Slug != "ember-valley-steam" {
+		t.Fatal("search with OS filter")
+	}
+	for key, first := range map[string]string{"popular": "dust-run", "az": "afterlight", "za": "sunken-echoes", "discount": "afterlight", "asc": "afterlight", "desc": "frostbound"} {
+		get("/api/products?sort="+key, 200, &results)
+		if len(results) != 12 || results[0].Slug != first {
+			t.Errorf("unexpected first product for %s", key)
+		}
+	}
+	get("/api/products?discounted=invalid", 400, nil)
 	get("/api/products?sort=other", 400, nil)
 	get("/api/products?minCents=300&maxCents=200", 400, nil)
 	get("/api/products?pageSize=500", 400, nil)
