@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, BadgePercent, CheckCircle2, ChevronRight, Gamepad2, Globe, Search, Sparkles, Zap } from 'lucide-react'
-import { price, useApi, type Details, type HomeData, type Product } from './api'
+import { ArrowRight, ChevronDown, BadgePercent, CheckCircle2, ChevronRight, Gamepad2, Globe, Search, Sparkles, Zap } from 'lucide-react'
+import { catalogQuery, price, useApi, type Details, type HomeData, type Product } from './api'
 import { Grid, Status } from './catalog'
 import { Store } from './Store'
 import { Account } from './Account'
@@ -12,12 +12,34 @@ import { ShoppingCart } from 'lucide-react'
 import './App.css'
 
 function Suggestions({ query }: { query: string }) {
-  const { data, error, retry } = useApi<Product[]>('/api/products?q=' + encodeURIComponent(query), 240)
+  const { data, error, retry } = useApi<Product[]>('/api/products?' + query, 240)
   return <div className="suggestions">
     {!data ? <Status error={error} retry={retry} /> : !data.length ? <p>No games found</p> :
       data.slice(0, 4).map(game => <Link key={game.slug} to={'/games/' + game.slug}>
         <img src={game.artwork} alt="" /><span>{game.title}<br/>{game.platform} · {game.region}</span><strong>{price(game.priceCents)}</strong>
       </Link>)}
+  </div>
+}
+
+function StoreMenu() {
+  const button = useRef<HTMLButtonElement>(null)
+  const [open, toggle] = useState(false)
+  return <div className="store-menu" onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) toggle(false)
+  }} onKeyDown={event => {
+    if (event.key === 'Escape') {
+      toggle(false)
+      button.current?.focus()
+    }
+  }}>
+    <NavLink to="/store">Store</NavLink>
+    <button ref={button} aria-label="Browse store" aria-expanded={open} aria-controls="browse-links"
+      onClick={() => toggle(!open)}><ChevronDown size={18}/></button>
+    {open && <div id="browse-links">
+      <Link to="/store"><Gamepad2 size={18}/> All games</Link>
+      <Link to="/store?sort=popular"><Sparkles size={18}/> Most popular</Link>
+      <Link to="/store?discounted=true&sort=discount"><BadgePercent size={18}/> Current deals</Link>
+    </div>}
   </div>
 }
 
@@ -27,19 +49,23 @@ function Header({ session, count }: { session: Session; count: number }) {
   const [term, setTerm] = useState(params.get('q') ?? '')
   const [open, setOpen] = useState(false)
   const query = term.trim()
+  const next = new URLSearchParams(useLocation().pathname === '/store' ? params : undefined)
+  next.delete('page')
+  if (query) next.set('q', query)
+  else next.delete('q')
   return <header><div className="wrap bar">
     <Link to="/" className="brand"><Zap fill="currentColor" />Volt<span>Key</span></Link>
-    <nav><NavLink to="/">Home</NavLink><NavLink to="/store">Store</NavLink></nav>
+    <nav><NavLink to="/">Home</NavLink><StoreMenu /></nav>
     <form role="search" onSubmit={event => {
       event.preventDefault()
-      navigate('/store' + (query ? '?q=' + encodeURIComponent(query) : ''))
+      navigate('/store' + (next.size ? '?' + next : ''))
     }} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
     }} onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>
       <Search size={19} />
       <input type="search" maxLength={80} aria-label="Search games" placeholder="Search games…" value={term}
         onFocus={() => setOpen(true)} onChange={event => { setOpen(true); setTerm(event.target.value) }} />
-      {open && query && <Suggestions query={query} />}
+      {open && query && <Suggestions query={catalogQuery(next).toString()} />}
     </form>
     <span className="currency"><Globe size={17}/> EUR</span>
     <Link to="/cart" className="cart-link" aria-label={'Cart, ' + count + ' items'}><ShoppingCart size={19} /><b aria-live="polite">{count}</b></Link>
@@ -54,12 +80,12 @@ function Home({ cart }: { cart: CartState }) {
   return <>
     {game && <section className="hero">
       <img src={game.artwork} alt="" />
-      <div className="copy">
+      <div className="wrap"><div className="copy">
         <small><Sparkles size={16}/> {data.banner?.label}</small>
         <h1>{game.title}</h1>
         <p>{game.description}</p>
         <Link className="cta" to={'/games/' + game.slug}>View offers <ArrowRight size={18}/></Link>
-      </div>
+      </div></div>
     </section>}
     {data.featured.length > 0 && <section>
       <div className="row"><h2><Gamepad2 /> Featured games</h2><Link to="/store">View all <ChevronRight size={16}/></Link></div>
@@ -94,6 +120,7 @@ function Game({ cart }: { cart: CartState }) {
         <small>{product.platform} · {product.region} · {product.edition} edition</small>
         <h1>{product.title}</h1>
         <p>{product.description}</p>
+        {!!product.operatingSystems.length && <p className="compatibility">Runs on {product.operatingSystems.join(', ')}</p>}
         <h2>Seller offers</h2>
         {!offers.length && <p>No offers available yet.</p>}
         {!choice && offers.length > 0 && <p role="alert">That offer is unavailable. Select another seller.</p>}
@@ -118,7 +145,7 @@ function Layout() {
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   return <>
     <Header count={cart.count} key={key} session={session} />
-    <main className="wrap">
+    <main className={pathname === '/' ? 'home' : 'wrap'}>
       <Routes>
         <Route path="/" element={<Home cart={cart} />} />
         <Route path="/store" element={<Store cart={cart} />} />
@@ -135,5 +162,6 @@ function Layout() {
 }
 
 export default function App() {
-  return <BrowserRouter><Layout /></BrowserRouter>
+  // URL-backed checkboxes and price inputs must update in the same event.
+  return <BrowserRouter useTransitions={false}><Layout /></BrowserRouter>
 }

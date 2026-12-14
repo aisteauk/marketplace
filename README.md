@@ -11,7 +11,7 @@ VoltKey is an internship project inspired by the shopping flow of [Eneba](https:
 | Area | Implementation and verification |
 | --- | --- |
 | Homepage | The Go API reads the scheduled promotion, featured rankings, paid sales and current discounts from PostgreSQL. Tests expire the promotion and check the ranking after purchase. |
-| Store and search | Search from any page, filter by platform, region and price, sort and paginate. The URL preserves choices. Tests cover partial titles, typos, stale responses, empty results, price boundaries and Back navigation. |
+| Store and search | Search from any page, filter by price, region, operating system, platform and discounts, sort and paginate. The URL preserves choices. Tests cover partial titles, typos, stale responses, empty results, price boundaries and Back navigation. |
 | Product and seller selection | Cards and details show artwork, platform, region, seller and price. Product pages include descriptions and edition. A selected offer travels in the product link. An unavailable offer requires a new selection. |
 | Cart and checkout | Add or remove offers, adjust 1–5 units, review the quote and simulate approval or decline. Tests include different sellers for the same title, simultaneous retries, price changes, unavailable offers and transaction rollback. |
 | Accounts and delivery | Registration, login, refresh, expiry, logout, protected checkout, private history and receipts with copyable keys. Tests include a second buyer requesting the first buyer's receipt. |
@@ -76,6 +76,14 @@ Get-Process -Name api -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq
 
 Stop the portable database after stopping the API with `.\.dev\node_modules\@embedded-postgres\windows-x64\native\bin\pg_ctl.exe stop -D .dev/data -m fast`.
 
+## Store filters and ranking
+
+Use the dropdown next to Store for all games, popular titles or current deals. Popularity ranks paid units, including the sample order. A search defaults to relevance unless you choose another sort. Highest discount compares the cheapest active offer with that seller's previous price as a percentage. Prices use inclusive bounds.
+
+Select multiple values within a category to match any of them. Different categories apply together. For example, [discounted Steam games for Linux or macOS](http://localhost:5173/store?platform=Steam&os=Linux&os=macOS&discounted=true&sort=discount) match either operating system. Remove individual filters or use Clear all to keep the search and sorting. On narrow screens, open Filters to expand the controls.
+
+Migration 006 adds example compatibility data to the fictional listings. Run the existing setup command after upgrading. The API exposes compatibility as `operatingSystems` and the product page displays it alongside the description.
+
 ## Reviewer walkthrough
 
 1. Search for `orbt` to find Orbit Breaker. Search for Ember Valley to compare the Steam and Xbox listings. Test an empty query result and clear the filters.
@@ -115,7 +123,7 @@ Check for skipped tests. Without `TEST_ADMIN_URL` database tests skip. Without `
 | REST endpoint | Purpose |
 | --- | --- |
 | GET `/api/health`, `/api/home` | Database connectivity and homepage content |
-| GET `/api/products`, `/api/products/{slug}` | Bare search returns an array. With `page` or `pageSize` the response includes items, counts and filter options. Parameters include `q`, `platform`, `region`, `minCents`, `maxCents` and `sort=asc` or `desc`. Maximum page size is 48. |
+| GET `/api/products`, `/api/products/{slug}` | Bare search returns an array. With `page` or `pageSize` the response includes items, counts and filter options. Parameters include `q`, `minCents`, `maxCents`, `discounted=true`, repeated `platform`, `region` and `os` values, and `sort` (`popular`, `az`, `za`, `discount`, `asc`, `desc`). Maximum page size is 48. |
 | POST `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` and GET `/api/auth/me` | Create, restore or revoke a session |
 | POST `/api/cart/quote`, `/api/checkout` | Public price review and authenticated simulated payment |
 | GET `/api/orders`, `/api/orders/{id}` | Private order history and key delivery |

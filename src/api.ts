@@ -8,6 +8,7 @@ export type Product = {
   title: string
   description: string
   edition: string
+  operatingSystems: string[]
   platform: string
   region: string
   artwork: string
@@ -66,4 +67,15 @@ export function useApi<T>(url: string, delay = 0) {
       setAttempt(n => n + 1)
     },
   }
+}
+
+export function catalogQuery(params: URLSearchParams) {
+  const search = new URLSearchParams(params)
+  search.delete('page')
+  for (const key of ['min', 'max']) {
+    const value = search.get(key)
+    search.delete(key)
+    if (value) search.set(key + 'Cents', String(Math.round(Number(value) * 100)))
+  }
+  return search
 }
