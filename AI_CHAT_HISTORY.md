@@ -616,3 +616,53 @@ If `main` is clean and has no commits behind `origin/main`, run `git push origin
 2. In [Render](https://render.com/docs/infrastructure-as-code), choose **New → Blueprint**, select [aisteauk/marketplace](https://github.com/aisteauk/marketplace), branch `main`, and the root `render.yaml`.
 3. Set `DATABASE_URL` to the hosted connection string. Leave `APP_ORIGIN` unset for Render’s default URL. Leave the [Docker command](https://render.com/docs/docker) blank. The Dockerfile builds React and Go, then runs `./voltkey -setup-demo && exec ./voltkey -web ../dist`.
 4. Deploy and open `/api/health` on the assigned URL. Expect `{"status":"ok"}`. Refresh `/games/night-circuit` and complete a demo purchase in a private window. Submit the verified demo and repository links.
+
+## User
+
+Connect the existing local project to my GitHub repository: [https://github.com/aisteauk/marketplace](https://github.com/aisteauk/marketplace). Check the Git status and remote configuration, preserve the existing commit history, and push the complete project to the main branch.
+
+## Assistant | Progress update
+
+I’ll check the working tree and remote, then fetch GitHub’s `main` branch to verify that the push will preserve the existing history.
+
+## Assistant | Response
+
+**Successfully pushed VoltKey to GitHub.**
+
+- **Repository:** [aisteauk/marketplace](https://github.com/aisteauk/marketplace)
+- **Branch:** `main`
+- **Latest commit:** [`c4e3c79`](https://github.com/aisteauk/marketplace/commit/c4e3c79)
+- **Commits pushed:** 5
+- **Existing history:** Preserved
+- **Working tree:** Clean
+- **Local and remote branches:** Fully synchronized
+
+The complete tracked project, including the README, AI conversation history and Render deployment configuration, is now on GitHub.
+
+**Next step:** Deploy VoltKey on Render using the committed `render.yaml`.
+
+## User
+
+VoltKey has been deployed at [https://voltkey-kiuk.onrender.com/](https://voltkey-kiuk.onrender.com/) and the GitHub repository is public. Update README.md with the live deployment URL and remove outdated deployment status information. Perform final production testing, append the remaining available development conversation to AI_CHAT_HISTORY.md, and commit and push the changes. Report any remaining limitations without introducing unnecessary features.
+
+## Assistant | Progress update
+
+I’ll check the live site and public repository, then update the README and transcript. I’ll use read-only production checks and keep purchase tests on a disposable local database.
+
+## Assistant | Progress update
+
+GitHub confirms the repository is public. The live health endpoint, catalog search, and desktop and mobile storefront tests passed. The local production build and all 12 tests also passed, including checkout and key delivery.
+
+## Assistant | Progress update
+
+The live cart passed seller selection, quantity limits, refresh, removal, and the checkout sign-in check. My first removal check counted the “Continue shopping” link as a sibling. I corrected the test selector and reran it successfully. No application changes were needed.
+
+## Assistant | Response
+
+Updated [README.md](https://github.com/aisteauk/marketplace/blob/main/README.md) with the [live VoltKey demo](https://voltkey-kiuk.onrender.com/), removed outdated deployment notices, and appended the remaining conversation to [AI_CHAT_HISTORY.md](https://github.com/aisteauk/marketplace/blob/main/AI_CHAT_HISTORY.md). Both files were committed and pushed to `main`. No application code changed.
+
+**Production checks passed** for API health, search, filters, desktop and mobile layouts, seller selection, cart quantities, persistence, removal, and the checkout sign-in prompt. I also confirmed the GitHub repository is public.
+
+**Local verification passed** for all 12 tests, lint, Go vet, and the production build.
+
+**Remaining limitations** — I tested authenticated checkout and key delivery on a disposable local database to avoid creating public accounts or orders. The hosted service can take time to wake up. Payments and keys are simulated.

@@ -4,9 +4,9 @@ VoltKey is an internship project inspired by the shopping flow of [Eneba](https:
 
 [Development plan](docs/development-plan.md) · [AI conversation history](AI_CHAT_HISTORY.md)
 
-[GitHub repository](https://github.com/aisteauk/marketplace) · [Render Blueprint](render.yaml) · [Dockerfile](Dockerfile)
+[Live demo](https://voltkey-kiuk.onrender.com/) · [GitHub repository](https://github.com/aisteauk/marketplace) · [Render Blueprint](render.yaml) · [Dockerfile](Dockerfile)
 
-The public demo URL will be assigned when the Blueprint is deployed. Use the URL from the Render dashboard for submission.
+The first request may take longer while the [free Render service](https://render.com/docs/free) wakes up. Check [API health](https://voltkey-kiuk.onrender.com/api/health) if the catalog takes time to load.
 
 ## Features and assignment coverage
 
@@ -18,7 +18,7 @@ The public demo URL will be assigned when the Blueprint is deployed. Use the URL
 | Cart and checkout | Add or remove offers, adjust 1–5 units, review the quote and simulate approval or decline. Tests include different sellers for the same title, simultaneous retries, price changes, unavailable offers and transaction rollback. |
 | Accounts and delivery | Registration, login, refresh, expiry, logout, protected checkout, private history and receipts with copyable keys. Tests include a second buyer requesting the first buyer's receipt. |
 | Presentation | Original SVG covers, bundled Inter and Space Grotesk fonts, responsive grids and keyboard-accessible filters. Chrome checks desktop and mobile widths. |
-| Deployment | Go serves the React build, assets, deep links and REST API together. Browser tests use this production handler. Hosting still requires a GitHub repository, a hosted database and a Render service. |
+| Deployment | Go serves the React build, assets, deep links and REST API together. Browser tests use this production handler. The live site runs on Render with PostgreSQL. |
 
 ## Run from a fresh clone
 
@@ -82,14 +82,16 @@ Stop the portable database after stopping the API with `.\.dev\node_modules\@emb
 
 Use the dropdown next to Store for all games, popular titles or current deals. Popularity ranks paid units, including the sample order. A search defaults to relevance unless you choose another sort. Highest discount compares the cheapest active offer with that seller's previous price as a percentage. Prices use inclusive bounds.
 
-Select multiple values within a category to match any of them. Different categories apply together. For example, [discounted Steam games for Linux or macOS](http://localhost:5173/store?platform=Steam&os=Linux&os=macOS&discounted=true&sort=discount) match either operating system. Remove individual filters or use Clear all to keep the search and sorting. On narrow screens, open Filters to expand the controls.
+Select multiple values within a category to match any of them. Different categories apply together. For example, [discounted Steam games for Linux or macOS](https://voltkey-kiuk.onrender.com/store?platform=Steam&os=Linux&os=macOS&discounted=true&sort=discount) match either operating system. Remove individual filters or use Clear all to keep the search and sorting. On narrow screens, open Filters to expand the controls.
 
 Migration 006 adds example compatibility data to the fictional listings. Run the existing setup command after upgrading. The API exposes compatibility as `operatingSystems` and the product page displays it alongside the description.
 
 ## Reviewer walkthrough
 
+Open the [live store](https://voltkey-kiuk.onrender.com/store) or follow the same steps on a local installation. Use a disposable demo identity. Completed orders persist and affect the popularity ranking.
+
 1. Search for `orbt` to find Orbit Breaker. Search for Ember Valley to compare the Steam and Xbox listings. Test an empty query result and clear the filters.
-2. Open [Night Circuit](http://localhost:5173/store?q=night). Pick Nova Keys on the card, add it twice, then open the product. Confirm Nova Keys is selected. Choose Pixel Supply and add that offer too.
+2. Open [Night Circuit](https://voltkey-kiuk.onrender.com/store?q=night). Pick Nova Keys on the card, add it twice, then open the product. Confirm Nova Keys is selected. Choose Pixel Supply and add that offer too.
 3. Adjust the two cart lines to four Nova Keys units and one Pixel Supply unit. The original prices total €98.95. Refresh and verify that both sellers remain selected.
 4. Sign in at checkout or register using a demo email and a unique password of at least 12 characters. Simulate a decline first. The cart remains intact. Clear the decline option and confirm payment.
 5. Check the five keys, then reopen the receipt under Account → Order history. Sign out and try the same receipt URL with another account. The API should return 404.
@@ -132,7 +134,7 @@ In development, Vite forwards `/api` to Go. In production, the browser connects 
 | POST `/api/cart/quote`, `/api/checkout` | Public price review and authenticated simulated payment |
 | GET `/api/orders`, `/api/orders/{id}` | Private order history and key delivery |
 
-## GitHub and public deployment
+## Production deployment
 
 ### Check the production build locally
 
@@ -145,26 +147,13 @@ Set-Location server
 go run ./cmd/api -web ../dist
 ```
 
-### Push the reviewed branch
-
-The existing remote is `https://github.com/aisteauk/marketplace.git`. Review the transcript for public sharing. Run these commands from the original repository root.
-
-```powershell
-git remote -v
-git fetch origin
-git status --short --branch
-git log --oneline origin/main..HEAD
-```
-
-With a clean `main` branch and no commits behind `origin/main`, run `git push origin main`. If Git reports divergence, reconcile the changes before pushing. Avoid force-pushing.
-
-### Deploy one web service on Render
+### Reproduce the Render deployment
 
 1. Create a dedicated empty [Neon PostgreSQL database](https://neon.com/docs/connect/connect-from-any-app). In **Connect**, select the database and owner role, disable pooling and copy the direct connection string with TLS enabled. The role needs permission to create tables, views and the `pg_trgm` extension. Do not copy the development database or upload a local environment file.
 2. In [Render](https://render.com/docs/infrastructure-as-code), select **New → Blueprint**. Authorize GitHub access to `aisteauk/marketplace`, select `main`, name the Blueprint `voltkey` and use the root [render.yaml](render.yaml). Review the single free Docker web service. PostgreSQL is external to this Blueprint.
 3. Set the prompted `DATABASE_URL` secret to the hosted connection string and deploy. Keep the Docker command override empty. Render provides [PORT and RENDER_EXTERNAL_URL](https://render.com/docs/environment-variables). Leave `APP_ORIGIN` unset for the Render URL. For a custom domain, set it to the exact public HTTPS origin without a path and use that domain for checkout.
 4. Check the logs for `Demo catalog ready` and `API listening`. Open the assigned URL with `/api/health` appended. Expect HTTP 200 and `{"status":"ok"}`. A 503 indicates the service could not read the storefront view. For setup failures, check the database name, TLS settings, permissions and extension availability.
-5. Refresh `/games/night-circuit` directly, then run the reviewer walkthrough in a private window using the hosted URL. Check the mobile layout and verify access to the repository while signed out. Submit the repository URL and the verified demo URL. [Free services can sleep when idle](https://render.com/docs/free).
+5. Refresh `/games/night-circuit` directly, then run the reviewer walkthrough in a private window using the hosted URL. Check the mobile layout after a cold start.
 
 ### Build and start commands
 
@@ -187,4 +176,4 @@ Setup runs pending migrations and seeds before the server starts. If setup fails
 
 The sample catalog has 12 listings across eight fictional titles, three platforms, two regions and three sellers. Four variants reuse the original artwork in `public/art/`. One seller price is tied and one low-priced inactive offer is intentionally excluded. The initial best-seller section includes a documented four-unit sample purchase under an inaccessible fixture identity in [sample_order.sql](db/seeds/sample_order.sql). Later purchases contribute to the same ranking.
 
-This demo supports EUR, English, up to 20 distinct cart offers and 1–5 units per offer. The later quantity requirement supersedes the initial one-unit assumption. No real payments, redeemable keys, inventory management, email verification, password recovery or cross-device cart synchronization are included. Docker and the hosted service require separate verification on a machine with Docker or on Render.
+This demo supports EUR, English, up to 20 distinct cart offers and 1–5 units per offer. No real payments, redeemable keys, inventory management, email verification, password recovery or cross-device cart synchronization are included.
