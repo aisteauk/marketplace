@@ -10,7 +10,7 @@ RUN npm run build
 FROM golang:1.27-bookworm AS api
 WORKDIR /app/server
 COPY server/go.mod server/go.sum ./
-RUN go mod download
+RUN go mod download && go mod verify
 COPY server/cmd ./cmd
 RUN CGO_ENABLED=0 go build -trimpath -o /app/voltkey ./cmd/api
 

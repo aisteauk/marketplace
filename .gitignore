@@ -29,3 +29,14 @@ dist-ssr
 .env.*
 !.env.example
 server/*.exe
+server/voltkey
+server/api
+.pgpass
+.npmrc
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.backup

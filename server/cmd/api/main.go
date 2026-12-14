@@ -6,6 +6,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"time"
@@ -25,9 +26,10 @@ func routes(db *pgxpool.Pool) http.Handler { return application(db, "") }
 func application(db *pgxpool.Pool, dist string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
-		if db.Ping(ctx) != nil {
+		// A reachable database can still be missing the latest migration.
+		if _, err := db.Exec(ctx, "SELECT operating_systems, units_sold FROM storefront LIMIT 0"); err != nil {
 			respond(w, 503, map[string]string{"error": "Database unavailable"})
 			return
 		}
@@ -94,6 +96,18 @@ func setup(ctx context.Context, db *pgxpool.Pool) error {
 	})
 }
 
+func validWebOrigin() bool {
+	hosted := os.Getenv("RENDER_EXTERNAL_URL") != "" || os.Getenv("RENDER") == "true"
+	if os.Getenv("APP_ORIGIN") == "" && os.Getenv("RENDER_EXTERNAL_URL") == "" {
+		return false
+	}
+	u, err := url.Parse(origin())
+	if err != nil || u.Hostname() == "" || u.User != nil || origin() != u.Scheme+"://"+u.Host {
+		return false
+	}
+	return u.Scheme == "https" || (!hosted && u.Scheme == "http")
+}
+
 func main() {
 	demo := flag.Bool("setup-demo", false, "initialize the development catalog and exit")
 	web := flag.String("web", "", "built React directory, relative to working directory")
@@ -108,7 +122,7 @@ func main() {
 	}
 	defer db.Close()
 	if *demo {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		if err := setup(ctx, db); err != nil {
 			log.Fatal("Database setup failed. Check DATABASE_URL, database permissions and pg_trgm availability.")
@@ -124,8 +138,8 @@ func main() {
 		if _, err := os.Stat(filepath.Join(*web, "index.html")); err != nil {
 			log.Fatal("Missing React build. Run npm run build first.")
 		}
-		if os.Getenv("APP_ORIGIN") == "" && os.Getenv("RENDER_EXTERNAL_URL") == "" {
-			log.Fatal("Set APP_ORIGIN to the public frontend origin")
+		if !validWebOrigin() {
+			log.Fatal("Set a valid frontend origin without a path. Render requires HTTPS.")
 		}
 	}
 	srv := http.Server{Addr: os.Getenv("HOST") + ":" + port, Handler: application(db, *web), ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, ReadHeaderTimeout: 5 * time.Second}

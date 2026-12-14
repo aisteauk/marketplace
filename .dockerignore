@@ -16,3 +16,12 @@
 !server/cmd/**
 !db/
 !db/**
+**/.env*
+**/.pgpass
+**/.npmrc
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.dump
+**/*.backup
