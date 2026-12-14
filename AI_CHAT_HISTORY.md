@@ -554,3 +554,65 @@ The new checks passed for typed and pasted prices, equal bounds, and a maximum o
 The [store](http://localhost:5173/store) now blocks a minimum above the maximum and shows an inline message. Equal prices are allowed. If you enter a maximum below the minimum, it reverts when you leave the field.
 
 All tests passed, including the live storefront check.
+
+## User
+
+run unit tests
+
+## Assistant | Progress update
+
+I’ll run the frontend and Go tests, including the database and Chrome checks, and report any failures or skips.
+
+## Assistant | Response
+
+**All tests passed.** The 3 frontend unit tests and 7 Go tests passed with no failures or skips. The Go suite included both Chrome scenarios and the price-range regression checks. The production build also passed.
+## User
+
+Prepare Voltkey for production deployment and final submission. Review the project and fix remaining bugs. Prepare the necessary Render deployment configuration, database setup, build and start commands. Create a `.env.example` file and ensure sensitive information is excluded from Git . Update `README.md` with architecture, technology stack, features and local setup instructions. Create `AI_CHAT_HISTORY.md` containing the complete available development conversation, including both user prompts and AI responses. Do not summarize or fabricate missing history. Run tests and verify that the production build works. Commit the changes and provide exact instructions for pushing to GitHub and deploying on Render, based on the existing project architecture.
+
+## Assistant | Progress update
+
+I’ll check the current deployment files, Git remote, and conversation record, then verify the build and startup path from a clean checkout. I’ll commit the changes locally and leave pushing and deployment to the instructions you requested.
+
+## Assistant | Progress update
+
+VoltKey already has a Dockerfile, a Render Blueprint, and a conversation log. I’ll preserve that log, tighten the deployment settings, and fix two startup checks that could let a misconfigured service appear healthy.
+
+## Assistant | Progress update
+
+The startup fixes and regression tests are committed locally. I’ll now build from a clean clone, run the PostgreSQL and Chrome tests, and check the standalone Go server on port 8081. The existing Vite instance will stay untouched.
+
+## Assistant | Progress update
+
+All 3 frontend tests and 9 Go tests passed, including both Chrome scenarios. The standalone server passed the storefront check after two database setup runs, and the Linux binary compiled. Docker isn’t installed here, so the container and public URL still need verification on Render.
+
+## Assistant | Progress update
+
+I confirmed the original assignment is in the transcript and checked the earlier assistant messages against this thread. The Git scan found no matching credentials. I’ll append this exchange and commit the README and conversation history together.
+
+## Assistant | Response
+
+**VoltKey is committed locally and ready for Render verification.** The working tree is clean. Nothing was pushed or deployed.
+
+I updated the Render Blueprint, Dockerfile, `.env.example`, secret exclusions, README and `AI_CHAT_HISTORY.md`. The server now rejects invalid hosted origins and reports an unhealthy database when the storefront view is missing.
+
+**Verification passed** from a clean clone. All 3 frontend tests and 9 Go tests passed, including both Chrome scenarios. Lint, Go vet, the React production build, Linux compilation and standalone startup also passed. Docker was unavailable, so the image and hosted checkout remain unverified.
+
+### Push to GitHub
+
+From the repository root, review the transcript for public sharing, then run
+
+```powershell
+git fetch origin
+git status --short --branch
+git log --oneline origin/main..HEAD
+```
+
+If `main` is clean and has no commits behind `origin/main`, run `git push origin main`.
+
+### Deploy on Render
+
+1. Create a dedicated [Neon PostgreSQL database](https://neon.com/docs/connect/connect-from-any-app). Copy its direct TLS connection string using a role that can create tables, views and `pg_trgm`.
+2. In [Render](https://render.com/docs/infrastructure-as-code), choose **New → Blueprint**, select [aisteauk/marketplace](https://github.com/aisteauk/marketplace), branch `main`, and the root `render.yaml`.
+3. Set `DATABASE_URL` to the hosted connection string. Leave `APP_ORIGIN` unset for Render’s default URL. Leave the [Docker command](https://render.com/docs/docker) blank. The Dockerfile builds React and Go, then runs `./voltkey -setup-demo && exec ./voltkey -web ../dist`.
+4. Deploy and open `/api/health` on the assigned URL. Expect `{"status":"ok"}`. Refresh `/games/night-circuit` and complete a demo purchase in a private window. Submit the verified demo and repository links.

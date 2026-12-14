@@ -2,11 +2,13 @@
 
 VoltKey is an internship project inspired by the shopping flow of [Eneba](https://www.eneba.com/lt/). Compare digital game offers, choose a seller, simulate payment and retrieve one demo key per purchased unit. The games, artwork, sellers and keys are fictional. No card data or real payment is involved.
 
-[Development plan](docs/development-plan.md) · [AI conversation history](AI-CONVERSATION.md)
+[Development plan](docs/development-plan.md) · [AI conversation history](AI_CHAT_HISTORY.md)
 
-**Submission status** — Local build and tests verified. GitHub and public demo URLs are pending publication. The repository includes a [Dockerfile](Dockerfile) and a [Render Blueprint](render.yaml).
+[GitHub repository](https://github.com/aisteauk/marketplace) · [Render Blueprint](render.yaml) · [Dockerfile](Dockerfile)
 
-## Assignment review
+The public demo URL will be assigned when the Blueprint is deployed. Use the URL from the Render dashboard for submission.
+
+## Features and assignment coverage
 
 | Area | Implementation and verification |
 | --- | --- |
@@ -44,7 +46,7 @@ The helper starts a loopback-only server on port 55432, generates a local passwo
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | Required PostgreSQL connection string. Use the provider's TLS-enabled connection string for hosted data. |
-| `HOST` | Use `127.0.0.1` for local development. Leave unset on Render to bind all interfaces. |
+| `HOST` | Use `127.0.0.1` for local development. The Blueprint binds `0.0.0.0` on Render. |
 | `PORT` | Defaults to `8080`. Vite proxies `/api` to port 8080. Render supplies its own port. |
 | `APP_ORIGIN` | Exact frontend origin, including scheme and port. Defaults to `http://localhost:5173` for Vite. Required with `-web` unless Render supplies `RENDER_EXTERNAL_URL`. |
 | `TEST_ADMIN_URL` | Tests only. Use a disposable-capable local PostgreSQL role on `127.0.0.1` with CREATEDB. Never configure this on a public service. |
@@ -111,7 +113,9 @@ go test -count=1 -v ./...
 
 Check for skipped tests. Without `TEST_ADMIN_URL` database tests skip. Without `TEST_BROWSER=1` Chrome skips. The tests create and drop their own databases. The copy assertion uses a simulated clipboard. Run `node.exe tests/storefront.mjs` from the root for a separate, read-only smoke check of the running Vite storefront.
 
-## Architecture and decisions
+## Architecture and technology stack
+
+In development, Vite forwards `/api` to Go. In production, the browser connects to one Render web service. Go serves the compiled UI from `dist/` and queries PostgreSQL over TLS for API requests. Refreshing a product or receipt URL loads the React router. Unknown API paths return JSON errors.
 
 - **React, TypeScript, Vite and React Router** implement the browser UI under `src/`. Cart state contains offer IDs, quantities and a checkout request ID. It survives refresh and sign-in, and clears on logout or successful payment.
 - **Go, net/http and pgx** implement REST handlers under `server/cmd/api/`. The browser and API share an origin in production. One service keeps cookie handling and deployment simple.
@@ -122,7 +126,7 @@ Check for skipped tests. Without `TEST_ADMIN_URL` database tests skip. Without `
 
 | REST endpoint | Purpose |
 | --- | --- |
-| GET `/api/health`, `/api/home` | Database connectivity and homepage content |
+| GET `/api/health`, `/api/home` | Storefront schema readiness and homepage content |
 | GET `/api/products`, `/api/products/{slug}` | Bare search returns an array. With `page` or `pageSize` the response includes items, counts and filter options. Parameters include `q`, `minCents`, `maxCents`, `discounted=true`, repeated `platform`, `region` and `os` values, and `sort` (`popular`, `az`, `za`, `discount`, `asc`, `desc`). Maximum page size is 48. |
 | POST `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` and GET `/api/auth/me` | Create, restore or revoke a session |
 | POST `/api/cart/quote`, `/api/checkout` | Public price review and authenticated simulated payment |
@@ -141,12 +145,43 @@ Set-Location server
 go run ./cmd/api -web ../dist
 ```
 
-### Publish the repository and demo
+### Push the reviewed branch
 
-1. Review the tracked conversation for public sharing, then create an empty GitHub repository. Set the intended remote with `git remote add origin https://github.com/OWNER/REPOSITORY.git` and run `git push -u origin main`. Replace OWNER and REPOSITORY with the actual names. If a remote already exists, confirm it with `git remote -v` first.
-2. Create a dedicated [Neon PostgreSQL database](https://neon.com/docs/connect/connect-from-any-app). Copy its direct connection string with TLS enabled into the hosting secret prompt. Keep development and hosted data separate.
-3. Connect the GitHub repository through [Render Blueprints](https://render.com/docs/blueprint-spec) using `render.yaml`. Set `DATABASE_URL` as a secret. The [Docker build](https://render.com/docs/docker) compiles React and Go, then runs the demo initializer and the non-root server. The service uses [Render's supplied URL](https://render.com/docs/environment-variables) for origin checks. Set `APP_ORIGIN` to the canonical HTTPS origin if using a custom domain.
-4. Verify `/api/health`, refresh a direct game link and complete the walkthrough in a private browser window. Check mobile layout, login, a declined payment, successful key delivery and account isolation. Confirm the repository is accessible to reviewers. Add the actual repository and demo URLs to the submission. [Free services can sleep after idle periods](https://render.com/docs/free), so check cold startup as well.
+The existing remote is `https://github.com/aisteauk/marketplace.git`. Review the transcript for public sharing. Run these commands from the original repository root.
+
+```powershell
+git remote -v
+git fetch origin
+git status --short --branch
+git log --oneline origin/main..HEAD
+```
+
+With a clean `main` branch and no commits behind `origin/main`, run `git push origin main`. If Git reports divergence, reconcile the changes before pushing. Avoid force-pushing.
+
+### Deploy one web service on Render
+
+1. Create a dedicated empty [Neon PostgreSQL database](https://neon.com/docs/connect/connect-from-any-app). In **Connect**, select the database and owner role, disable pooling and copy the direct connection string with TLS enabled. The role needs permission to create tables, views and the `pg_trgm` extension. Do not copy the development database or upload a local environment file.
+2. In [Render](https://render.com/docs/infrastructure-as-code), select **New → Blueprint**. Authorize GitHub access to `aisteauk/marketplace`, select `main`, name the Blueprint `voltkey` and use the root [render.yaml](render.yaml). Review the single free Docker web service. PostgreSQL is external to this Blueprint.
+3. Set the prompted `DATABASE_URL` secret to the hosted connection string and deploy. Keep the Docker command override empty. Render provides [PORT and RENDER_EXTERNAL_URL](https://render.com/docs/environment-variables). Leave `APP_ORIGIN` unset for the Render URL. For a custom domain, set it to the exact public HTTPS origin without a path and use that domain for checkout.
+4. Check the logs for `Demo catalog ready` and `API listening`. Open the assigned URL with `/api/health` appended. Expect HTTP 200 and `{"status":"ok"}`. A 503 indicates the service could not read the storefront view. For setup failures, check the database name, TLS settings, permissions and extension availability.
+5. Refresh `/games/night-circuit` directly, then run the reviewer walkthrough in a private window using the hosted URL. Check the mobile layout and verify access to the repository while signed out. Submit the repository URL and the verified demo URL. [Free services can sleep when idle](https://render.com/docs/free).
+
+### Build and start commands
+
+[Render builds the Dockerfile](https://render.com/docs/docker) with the repository root as the build context. The Node stage runs `npm ci` and `npm run build`. The Go stage runs the following from `/app/server`.
+
+```sh
+go mod download && go mod verify
+CGO_ENABLED=0 go build -trimpath -o /app/voltkey ./cmd/api
+```
+
+The runtime image contains the binary, CA certificates, React build and SQL scripts. It runs as a non-root user from `/app/server` with this command on every start.
+
+```sh
+./voltkey -setup-demo && exec ./voltkey -web ../dist
+```
+
+Setup runs pending migrations and seeds before the server starts. If setup fails, startup stops. Keep existing scripts immutable and back up the hosted database before applying schema changes.
 
 ## Demo data and limits
 
